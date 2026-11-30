@@ -37,7 +37,11 @@ public class NetworkRunnerHandler : MonoBehaviour
             networkRunner = Instantiate(networkRunnerPrefab);
             networkRunner.name = "Network Runner";
         }
+        // Fusion may reload Office while joining; the runner must survive that load.
+        DontDestroyOnLoad(networkRunner.gameObject);
 
+        if (networkRunner.GetComponent<MatchReturnToMenu>() == null)
+            networkRunner.gameObject.AddComponent<MatchReturnToMenu>();
         StartSession();
     }
 

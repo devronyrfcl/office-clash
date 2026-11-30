@@ -11,6 +11,13 @@ public class Spawner : SimulationBehaviour, INetworkRunnerCallbacks
     [SerializeField] NetworkPlayer networkPlayerPrefab;
 
     [SerializeField] float fallbackSpawnRadius = 3f;
+    bool waitForOffice;
+    readonly HashSet<PlayerRef> spawnedPlayers = new HashSet<PlayerRef>();
+    readonly Dictionary<PlayerRef, int> playerSpawnSlots = new Dictionary<PlayerRef, int>();
+    readonly HashSet<int> botSpawnSlots = new HashSet<int>();
+    int botFillTarget;
+    public void FillWithBotsOnOfficeLoad(int playerCapacity) { botFillTarget = Mathf.Max(0, playerCapacity); }
+    public void WaitForOfficeBeforeSpawning() { waitForOffice = true; }
     
     public void OnConnectedToServer(NetworkRunner runner)
     {
@@ -58,24 +65,33 @@ public class Spawner : SimulationBehaviour, INetworkRunnerCallbacks
 
     public void OnPlayerJoined(NetworkRunner runner, PlayerRef player)
     {
-        if(runner.IsServer)
-        {
-            Utils.DebugLog($"Player joined: {player.PlayerId}");
+        var roster = GetComponent<CustomRoomRoster>(); if (roster != null) roster.PlayerJoined(runner, player);
+        if (runner.IsServer && !waitForOffice) SpawnPlayer(runner, player);
+    }
 
-            GetSpawnPose(player, out Vector3 position, out Quaternion rotation);
-
-            runner.Spawn(networkPlayerPrefab, position, rotation, player);
-        }
-        else
-        {
-            Utils.DebugLog($"Player joined: {player.PlayerId}");
-        }
+    void SpawnPlayer(NetworkRunner runner, PlayerRef player)
+    {
+        if (!spawnedPlayers.Add(player)) return;
+        GetSpawnPose(player, out Vector3 position, out Quaternion rotation);
+        runner.Spawn(networkPlayerPrefab, position, rotation, player);
     }
 
     //Each player gets their own spawn point, without any the players are spread in a circle
     void GetSpawnPose(PlayerRef player, out Vector3 position, out Quaternion rotation)
     {
-        Transform spawnPoint = SpawnPoint.Get(player.PlayerId);
+        int slot;
+        if (!playerSpawnSlots.TryGetValue(player, out slot))
+        {
+            slot = -1;
+            for (int candidate = 0; candidate < SpawnPoint.Count; candidate++)
+            {
+                if (playerSpawnSlots.ContainsValue(candidate) || botSpawnSlots.Contains(candidate)) continue;
+                slot = candidate;
+                playerSpawnSlots[player] = candidate;
+                break;
+            }
+        }
+        Transform spawnPoint = slot >= 0 ? SpawnPoint.Get(slot) : null;
 
         if(spawnPoint != null)
         {
@@ -92,10 +108,14 @@ public class Spawner : SimulationBehaviour, INetworkRunnerCallbacks
 
     public void OnPlayerLeft(NetworkRunner runner, PlayerRef player)
     {
+        var roster = GetComponent<CustomRoomRoster>(); if (roster != null) roster.PlayerLeft(runner, player);
+        spawnedPlayers.Remove(player);
+        playerSpawnSlots.Remove(player);
     }
 
     public void OnReliableDataReceived(NetworkRunner runner, PlayerRef player, ReliableKey key, ReadOnlySpan<byte> data)
     {
+        var roster = GetComponent<CustomRoomRoster>(); if (roster != null) roster.Receive(runner, key, data);
     }
 
     public void OnReliableDataProgress(NetworkRunner runner, PlayerRef player, ReliableKey key, float progress)
@@ -104,6 +124,30 @@ public class Spawner : SimulationBehaviour, INetworkRunnerCallbacks
 
     public void OnSceneLoadDone(NetworkRunner runner)
     {
+        if (!waitForOffice || UnityEngine.SceneManagement.SceneManager.GetActiveScene().path != "Assets/Scenes/Office.unity") return;
+        waitForOffice = false;
+        if (runner.IsServer)
+        {
+            int humans = 0;
+            foreach (var player in runner.ActivePlayers) { SpawnPlayer(runner, player); humans++; }
+            SpawnBots(runner, Mathf.Max(0, botFillTarget - humans));
+        }
+    }
+
+    void SpawnBots(NetworkRunner runner, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            int slot = -1;
+            for (int candidate = 0; candidate < SpawnPoint.Count; candidate++)
+                if (!playerSpawnSlots.ContainsValue(candidate) && !botSpawnSlots.Contains(candidate)) { slot = candidate; break; }
+            Transform point = slot >= 0 ? SpawnPoint.Get(slot) : null;
+            if (slot >= 0) botSpawnSlots.Add(slot);
+            Vector3 position = point != null ? point.position : Quaternion.Euler(0, i * 36f, 0) * Vector3.forward * fallbackSpawnRadius;
+            Quaternion rotation = point != null ? point.rotation : Quaternion.LookRotation(-position.normalized, Vector3.up);
+            runner.Spawn(networkPlayerPrefab, position, rotation, PlayerRef.None,
+                (spawnRunner, obj) => obj.GetComponent<NetworkPlayer>().SetAsBot());
+        }
     }
 
     public void OnSceneLoadStart(NetworkRunner runner)
@@ -116,6 +160,8 @@ public class Spawner : SimulationBehaviour, INetworkRunnerCallbacks
 
     public void OnShutdown(NetworkRunner runner, ShutdownReason shutdownReason)
     {
+        var flow = GetComponent<MatchReturnToMenu>();
+        if (flow != null) flow.NetworkShutdown();
     }
 
     public void OnUserSimulationMessage(NetworkRunner runner, SimulationMessagePtr message)

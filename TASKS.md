@@ -1,201 +1,115 @@
-# Office Clash — Task Breakdown
+# Office Clash — completion plan
 
-Ordered work plan. Design details live in [README.md](README.md). Phases run in order; a phase starts when the ones it depends on are done. Inside a phase, tasks are numbered in the order to do them, and "Needs" lists hard dependencies.
+Updated 2026-11-30. The user reports that the two-phone Quick Match test is complete. This is the working task list; `README.md` contains the earlier design and some details there are now out of date. The immediate goal is to finish a stable, playable first release quickly. The user is using **PlayFab legacy** economy, leaderboards and CloudScript on the free tier; do not silently switch these features to Economy v2 or Azure Functions.
 
-Legend: `[x]` done, `[ ]` to do.
+Legend: `[x]` implemented and the specific check noted has passed; `[ ]` unfinished, unverified, or needs a decision. A checked implementation is not a claim that it is production-ready on phones. Dashboard deployment status is not assumed from local code.
 
----
+## What to do next — in order
 
-## Phase 0 — Foundation
+1. **Completed — two-phone Quick Match:** the user reports the sign-in, matchmaking, Office, combat, results and return flow has been tested on two phones. Confirm device/OS details when needed; keep investigating any issues found.
+2. **Deferred at the user’s request — 10-character stability:** return later to bot tuning, spawn points, grabbing, chair pushing, health bars, aiming and host/client performance.
+3. **Next — finish the match-to-lobby loop:** reliable disconnects, clear results, trusted progression/stat writes and rewards. Test against a real PlayFab test title/account.
+4. **Finish playing with friends:** named custom rooms, 100 Gold creation fee, invitation delivery and accept/decline, room roster, host start and synchronized settings.
+5. **Finish lobby systems and security:** account recovery, leaderboard/stat data, mission claims, daily reward reliability, CloudScript deployment and API permissions.
+6. **Polish and ship:** mobile controls/camera/safe areas, audio and visuals, performance, store setup and closed tests. Defer extra modes and optional monetization until the first mode is solid.
 
-Goal: one clean scene that runs the networked ragdoll with correct spawning, and a first build on two phones.
+## 1. Project foundation and device builds
 
-**Done**
-- [x] Sync knockdown state over the network (`isActiveRagdoll`, `lastTimeBecameRagdoll` as `[Networked]`)
-- [x] Switch jump and revive input to `NetworkButtons` + `WasPressed`
-- [x] Spawn points in code (`SpawnPoint`, `Spawner`)
-- [x] Session handling instead of one hard-coded name
-- [x] `Fusion.Addons.Physics` kept in `AssembliesToWeave`
-- [x] Remove unused scenes, move `Regdoll Character` to `Assets/Scenes`
-- [x] Apple Developer and Google Play Developer organisation accounts already available
+- [x] `Assets/Scenes/MainMenu.unity` and `Assets/Scenes/Office.unity` are enabled in Build Settings, in that order.
+- [x] Office has 10 player `SpawnPoint` objects and item spawn points. Their collision clearance and height have not been verified on devices.
+- [ ] Save/reload current Unity scenes and verify prefab references; preserve the user's uncommitted and untracked work. Do not reset or clean the working tree.
+- [ ] Choose/confirm final bundle ID, game name, version and signing configuration for Android/iOS.
+- [ ] Configure and verify Android build settings: IL2CPP, ARM64, orientation, minimum supported OS and mobile quality.
+- [x] Two-phone Quick Match test completed, as reported by the user. Device/OS details and any issues found have not been recorded.
+- [ ] Verify Android build settings and inspect device logs for startup/network failures; record devices and OS versions used.
+- [ ] Produce an iOS device build using the available Apple developer account, signing certificate and provisioning profile; run it on a phone and prepare internal TestFlight distribution.
+- [ ] Add a reliable out-of-bounds volume. Current player code handles falling below a Y threshold; validate damage/respawn and that a player cannot get stuck outside the map.
+- [ ] Remove or repurpose unused assets and development test helpers only after verifying they are not needed.
 
-**To do**
-- [ ] 0.1 Confirm `Assets/Scenes/Regdoll Character.unity` is ticked in Build Settings (path was updated by the move)
-- [ ] 0.2 Rename the scene to `Office` (fix the "Regdoll" typo) and keep the GUID by renaming inside Unity
-- [ ] 0.3 Place 10+ `SpawnPoint` components spread around the office
-- [ ] 0.4 Add an out-of-bounds trigger volume under the map (hook it to damage in 1.x; for now just respawn)
-- [ ] 0.5 Remove or repurpose unused assets: team props (`powerupBlock_teamRed`, `swiper_teamBlue`), unused KayKit folders and the old `GUI Kit - Yellow Kid` (replaced by GUI Pro-CasualGame) you won't ship
-- [x] 0.6 Clean repo hygiene: confirm `.gitignore` covers `Library/`, `Temp/`, `Logs/`, `UserSettings/`, generated `.csproj`/`.sln`, `.DS_Store`; untrack anything already committed
-- [ ] 0.7 Android build settings: IL2CPP, ARM64, min API level, URP mobile quality tier, landscape orientation
-- [ ] 0.8 Choose the final bundle ID / package name (same on both stores) and set it in Player Settings. *Needs the organisation accounts, already done*
-- [ ] 0.9 First Android build, 2 phones joining the same session. *Needs 0.1–0.8*
-- [ ] 0.10 First iOS build on a test device using the organisation signing certificate and provisioning profile, then push a build to TestFlight internal testing and an Android build to Play Console internal testing so the release pipeline is proven early. *Needs 0.8*
+## 2. Core match and networking
 
----
+- [x] Fusion Quick Match creates or joins a session; the host waits up to 20 seconds or until 10 humans join, fills empty slots with bots and loads Office. A local desktop test reached Playing with two human clients and eight bots; a solo test reached Office with nine bots.
+- [x] A scene loading overlay is wired to Fusion scene-load progress; the waiting popup has Cancel. A temporary match result and automatic menu return exist. A local give-up/bot-win test reached the result and returned the editor client to MainMenu.
+- [x] MainMenu → matchmaking → loading → Office → combat → result → MainMenu tested on two phones, as reported by the user. Specific host/client and account details have not been recorded.
+- [ ] Verify both host and client return without stale runners or duplicate players; test with real accounts and record device details if not already covered.
+- [ ] Verify the host and clients see the same player count and match-start countdown; late join, full room, slow load, cancel and retry. Current displayed wait is a local estimate and can differ for later joiners.
+- [ ] Test all 10 human slots, distinct spawn points, respawns, item spawning, eliminated-player cleanup and no joining after a round starts.
+- [ ] Implement and test clear recovery for matchmaking failure, player disconnect, host loss, app backgrounding and network interruption; remove stale runners/overlays and return to the menu with a useful message.
+- [ ] Finish the result screen design and add an explicit play-again or return path. The temporary overlay now shows outcome, placement, eliminations and damage; a solo editor match verified the winning display. Test host/client and other outcomes on devices.
+- [ ] Decide and implement rules for rounds that stall: match duration, tie/draw, abandoned match and any shrinking-zone mechanic. Do not mark optional map hazards as complete.
+- [ ] Authenticate Fusion players using PlayFab/Photon custom authentication and verify identity on the host; do not trust a client-supplied player ID or match result.
+- [ ] Enable and test Photon custom authentication on devices and verify player identity on the host. PlayFab's Photon add-on is installed, and an editor test using a PlayFab token successfully joined Fusion and loaded Office with 10 players/bots. The setting is still disabled in the saved MainMenu scene. Custom rooms and invitations still need implementation.
 
-## Phase 1 — Networked throwables and item data
+## 3. Combat, physics, controls and AI
 
-Goal: every prop in the office can be grabbed, thrown and is synced. Everything later (damage, inventory) builds on this.
+- [x] Networked health, damage, knockdown, get-up, elimination, last-player-standing and spectating exist. Host-side and limited desktop tests have run; full phone/network testing remains.
+- [x] Two hand slots, two pockets, grab/drop, L/R throw, charge/aim preview and respawning items are implemented; the pocket buttons are intended at the bottom of the HUD.
+- [x] Aim assist is configured for a **10° half-angle** (10° left/right) and 18-unit range. It locks the closest eligible player when charging begins; manual drag aim takes precedence. The latest lock logic needs gameplay validation.
+- [x] Local health HUD and other-player/bot world-space health bars with numeric values exist. The user selected `Slider_Icon05` for the local health bar. Verify the current saved scene and UI in play mode.
+- [x] Quick Match bots use the player prefab, seek nearby items, grab/throw, pursue and can shove; thrown-item damage tracks the bot object. Bots can win. Local tests showed bots carrying items and damage occurring.
+- [ ] Test and tune bots on the office map: getting stuck, target selection, picking up/throwing, shove damage, knockdown/get-up, navigation around obstacles, speed, difficulty and match length. They are currently basic and have no intelligent obstacle navigation.
+- [ ] Run 10-character bot/human matches on target phones; measure host frame rate, network traffic and heat, then optimize ragdolls, physics and rendering.
+- [ ] Verify repeat jumping only after landing, for host and client; test floors, platforms, knocked-down state and edge cases.
+- [ ] Tune and test large-item grip inertia and player sliding, grab/drop/throw, self-collision handling, held-item visual syncing and knockdown drops. Held props currently ignore the carrier to prevent self-propulsion.
+- [ ] Verify chair pushing/impact damage, low-friction movement, push button visibility and both clients' view. The plant remains a physics prop; the Push button is restricted to chairs.
+- [ ] Verify L/R held-item artwork, pockets, tap/hold/release, drag aim, closest-target lock and no lock outside 10°, on small and large touch screens.
+- [ ] Tune Cinemachine mobile framing, camera follow, safe-area/notches and UI scaling. Test spectating and NEXT with human and bot targets.
+- [ ] Decide whether sprint, tackle, healing/power-ups and a shrinking office are required for the first release; implement only the selected scope.
 
-- [x] 1.1 Create `ItemData` ScriptableObject: class (Small / Medium / Big), base damage, knockdown rule, pocket-allowed flag, hands required, icon, throw speed
-- [x] 1.2 Create `ThrowableItem` component holding an `ItemData` reference and a `[Networked]` last-thrower `PlayerRef`. *Needs 1.1*
-- [x] 1.2b Call `ThrowableItem.OnThrown` from the throw code in `NetworkPlayer` / `HandGrabHandler` so `LastThrower` is set. *Needs 1.2*
-- [x] 1.3 Make prefabs for the first item set (mouse, stapler, mug, keyboard, monitor, plant, office chair). Each gets `NetworkObject`, `NetworkRigidbody3D`, `CauseDamage` tag, `ThrowableItem`. *Needs 1.2*
-- [x] 1.4 Register all prefabs in the Fusion prefab table and make sure they spawn on the host and appear on clients. *Verified with the editor as host and a standalone macOS build as client: all 20 items appeared on the client*
-- [x] 1.5 Item spawn points + host-side respawn timer so the office never runs dry (`ItemSpawnPoint`, `ItemSpawner`). *Needs 1.3*
-- [x] 1.5b In the scene: add an empty object with `NetworkObject` + `ItemSpawner`, assign the seven item prefabs, and place `ItemSpawnPoint` objects around the office. *Needs 1.5*
-- [x] 1.6 Physics sleep for idle props and a cap on active props (performance guard). *Needs 1.5*
-- [x] 1.6b Weighted item spawning so small items appear more often than chairs (per-prefab weight on the spawner). *Needs 1.5*
-- [ ] 1.7 Test: throw items between 2 devices, check position sync and that the thrower is recorded. *Needs 1.2–1.5, 0.9*
+## 4. Accounts, profiles, social and custom games
 
----
+- [x] PlayFab SDK and email signup/login flows are in the project; remembered login and initial title animations exist. Live end-to-end status and platform credential storage must be verified.
+- [x] Forgot Password button requests a PlayFab account recovery email using the entered login email; the scene reference is connected. Actual email delivery and any title email configuration have not been verified.
+- [ ] Test signup, email verification/recovery where supported, duplicate names, invalid input, sign-out, remembered login, failed auto-login and app restart on Android and iOS.
+- [ ] Test player profile details, avatars and 50-Gold display-name change with live test accounts, including errors, duplicate names, balance changes and network failures. Verify deployed legacy CloudScript revision.
+- [x] Friends UI can add/list/remove through PlayFab's legacy friends list and view profile data; its relationship is one-way and does not currently use friend-request approval.
+- [ ] Test friends and profile reads with two live accounts. Match stats are not yet populated by a trusted match system.
+- [ ] Finish and test friend invitations with two live accounts. Draft CloudScript and Unity code send, poll, expire and dismiss invitations and attempt a region-specific room join; test duplicates, offline players, closed/full rooms, cancellation, and service errors. The handlers are not deployed and the feature is disabled.
+- [ ] Finish and test private custom room creation/join, host controls and roster. An editor host test created a closed room and started Office with nine bots. Roster name/avatar data is cosmetic and client-supplied; validate two real clients, departures and host loss. Only Office is selectable.
+- [ ] Harden and deploy the 100-Gold room fee. Draft code uses an operation lock and flags ambiguous transactions, but legacy calls are not atomic; concurrent spending, app/device changes, payment reconciliation, refunds and deliberate bypass need resolution. PlayFab revision 16 is saved as a draft; revision 15 is live and custom matches are disabled. Revision 16 was briefly live during upload and revision 15 was restored immediately. Revision 16's fee also requires Internal Title Data `CustomMatchPaymentsEnabled=true` and defaults to disabled.
+- [ ] Test the custom match bot toggle and 3/5/10-minute timer with two clients. On timeout, highest remaining health wins; equal highest health is a draw. The host controls start; a solo editor test confirmed 3-minute configuration and bot spawning.
+- [ ] Decide whether guest accounts, account linking, Apple/Google sign-in, chat, blocking/reporting and clan features are in first-release scope. Campaign and Clan missions are currently locked.
 
-## Phase 2 — Health, damage, knockdown, elimination
+## 5. Progression, missions, rewards and leaderboard
 
-Goal: a match can be won. Port the offline health logic and make it host-authoritative.
+- [x] Lobby UI reads legacy Gold (`GD`), Diamonds (`DM`), display name, level, XP and energy. Legacy CloudScript contains level/XP and energy regeneration logic.
+- [x] Daily login calendar uses UTC calendar dates and shows once per day; the current repeating rewards are 100 Gold, 5 Diamonds and 10 Energy. Claim code and Collect UI exist and were checked with mocks, not confirmed live.
+- [ ] Complete and deploy the pending legacy CloudScript handlers. Dashboard inspection confirmed revision 15 is live, with `GD` Gold (1,000 starting balance), `DM` Diamond (10 starting balance), and legacy leaderboards `Wins` and `Wins_BD`. Revision 16 contains disabled draft custom-room handlers; match statistics still need a trusted source.
+- [ ] Make XP awards, energy spending, match rewards, wins, eliminations and damage come from trusted match results. Handle bot/human attribution and prevent duplicate rewards or fabricated match results.
+- [ ] Implement the approved match reward balance when trusted settlement is available: 100 Gold and 50 XP for participation, plus 100 Gold and 50 XP for a win. No match rewards are currently granted.
+- [ ] Finish daily mission completion and reward claims for Gold, Diamonds and Energy only. Current daily match/win tracking and mission claims are not fully implemented; Campaign/Clan stay visibly locked.
+- [ ] Finish and test the legacy leaderboard against real match results and two accounts, including zero-stat players, ranking, profile display and country availability/privacy.
+- [ ] Replace or harden the daily claim's shared-group lock prototype: investigate/resolve uncertain claims, concurrent energy updates, recovery and accumulated locks; verify API access policy and real PlayFab behavior. Current code is not exactly-once or production-ready.
+- [ ] Test daily calendar date/month/leap-year rollover, one claim/day, missed days, energy-cap handling, duplicate requests, offline errors and retries on a test account.
+- [ ] Review and enforce PlayFab API access rules for currency/statistics and shared group creation without blocking required client calls. Confirm dashboard changes rather than assuming they were deployed.
+- [ ] Check progression balancing (starting level, growing XP target, energy maximum and recharge) and ensure the lobby refreshes after changes.
 
-- [x] 2.1 Add `[Networked] Health` (100 max). Done as a separate `PlayerHealth` component on the player prefab (health, eliminated flag, last attacker, invulnerability). *Code written and compiling, not yet play-tested*
-- [x] 2.2 Damage on hit: in `DetectCollision`, compute damage = item base damage × impact speed factor, applied on the host only. *Needs 1.2, 2.1*
-- [x] 2.3 Knockdown rules per item class (small only at full charge, medium above speed threshold, big always with knockback). *Needs 2.2*
-- [x] 2.4 Credit the attacker: store last damager for kill credit. *Needs 2.2*
-- [x] 2.5 Get-up: auto after ~3 s, tap-to-speed-up, ~1 s invulnerability after getting up. *Needs 2.3*
-- [x] 2.6 Falling out of bounds: heavy damage (tunable, 30) + respawn at a random spawn point. Currently triggers below y = -10; switch it to the out-of-bounds volume once 0.4 exists. *Needs 0.4, 2.1*
-- [x] 2.7 Drop hand items when knocked down (hands only; pocket items are kept once Phase 3 adds pockets). *Needs 2.3*
-- [x] 2.8 Elimination at 0 HP: limp ragdoll, despawns after 5 s, marked eliminated, held items dropped. Pocket loot drops wait for Phase 3. *Needs 2.1*
-- [x] 2.9 Round flow state machine on the host (`RoundManager`): Waiting → Countdown → Playing → Ended; last player alive wins; damage only applies while Playing. A temporary text HUD shows the state until Phase 4. Restart / play again comes in Phase 5. *Needs 2.8*
-- [x] 2.10 Spectate camera that cycles through remaining players (`SpectateCamera`, Tab key for now; touch button comes in Phase 4). *Needs 2.8*
-- [ ] 2.11 Test with 2–3 devices: fight to elimination, winner detected, round ends. *Passed once in the editor with a host-owned dummy opponent (no real second device): countdown, FIGHT, a thrown keyboard did 17 damage with attacker credit and a knockdown, elimination ended the round with the local player as winner (YOU WIN banner), the opponent was removed after 5 s. The spectate camera also passed with dummies (see 4.8). Still to do on real devices or a built client: the same flow over the network, get-up, fall damage. Needs 2.1–2.10*
+## 6. Menus, settings and audio
 
----
+- [x] Main menu, sign-in/signup, floating documents, profile, settings, notice, missions, ranking, daily reward and friends screens exist using GUI Pro-CasualGame.
+- [x] Pause button opens a local overlay; the network match continues. Continue, Settings and confirmed Give Up are wired. Test across host/client and scene transitions.
+- [x] Music/SFX volume sliders and audio manager exist; the 570-clip Hyper Casual Voice and SFX pack is imported. Verify actual source/mixer routing and saved volume across both scenes and device restarts.
+- [ ] Assign approved menu/game music and connect useful SFX/voices to UI, grab, throw, impact, knockdown, elimination, countdown and win/loss. Test mute/volume and avoid multiple AudioManagers/listeners.
+- [ ] Test all menu and popup open/close paths, loading/errors, button hit areas, scroll views, back/Escape, account-specific data, missing data, and save any pending scene changes.
+- [ ] Verify notice content from Primary Title Data keys `NoticeTitle` and `NoticeBody`, including no notice, updates and network failure.
+- [ ] Finish only the settings intended for release: sound, music, vibration, language, graphics/camera as selected; disable or explain controls without functionality.
 
-## Phase 3 — Hands and pocket inventory
+## 7. Security, release and operations
 
-Goal: two hands plus two pocket slots, fully synced.
+- [ ] Rotate any webhook or other credential exposed in past chat/history; move secrets out of client-accessible files and restrict logging of sensitive data.
+- [ ] Audit authoritative damage, currency, stats and matchmaking; validate PlayFab identity through Photon and protect private room/session access.
+- [ ] Decide host vs dedicated-server deployment. The earlier design targets Fusion dedicated servers for launch; estimate hosting cost/scale, prove headless build and deployment if retained, and handle host loss for any client-hosted testing.
+- [ ] Add analytics, crash/error reporting and a support process; avoid collecting unnecessary personal data.
+- [ ] Test Android and iOS performance, memory, battery, heat, reconnects and backgrounding across target devices; fix blockers before public release.
+- [ ] Run internal then closed tests, triage crashes and balance reports, and verify full player journeys with fresh accounts.
+- [ ] Prepare app store listings, icons, screenshots, privacy policy, account deletion, age rating, data disclosures and other applicable platform requirements; verify current requirements at release time.
+- [ ] Plan rollout, monitor backend costs/limits, create backups and rollback procedures, then soft launch before wider release.
 
-- [x] 3.1 Networked slots in a new `PlayerInventory` component: two hand slots and two pocket slots (`NetworkId` arrays, host-authoritative). `heldObjectId` stays only as the item currently being thrown, for the aim preview. The component is added to the player prefab
-- [x] 3.2 Hands work independently: each hand holds its own item, and the grab search buffer was enlarged so items near the player are no longer missed. Only one hand can charge or swing a throw at a time. *Needs 3.1*
-- [x] 3.3 Grab rule implemented: nearest item goes to a free hand; both hands full → free pocket; big items need both hands and never go in a pocket. A grab that cannot be carried does nothing instead of dropping what you hold. *Tested on the host in play mode. Needs 3.2, 1.1*
-- [x] 3.4 Throw from the selected hand with charge and arc preview: new `ThrowSecond` button (keys F / T for now), big items throw slower. *Confirmed working by you in play mode. Needs 3.2*
-- [x] 3.5 Swap pocket → hand, stow hand item → empty pocket, swap with full hands, and drop (keys Z / X for the pockets, G to drop). *Tested on the host in play mode. Needs 3.3*
-- [x] 3.6 Pocketed items are hidden with physics off and follow the owner; items spill out as loot on elimination or when the player leaves. Pocket items are moved with the networked teleport call. *Client-side visibility of pocketed items is not tested yet. Needs 3.3*
-- [ ] 3.7 Test: all combinations (two small, one big, full pockets, knockdown drop). Done on the host: two small items, full pockets, big item refused, swap, drop. Still to test: knockdown drop, and a client viewing pockets. Remove `Assets/Scripts/Dev/InventoryTestDriver.cs` when finished. *Needs 3.1–3.6*
+## 8. Later or scope decisions
 
----
+These were discussed in the earlier design but are not prerequisites unless the user chooses them for the first release:
 
-## Phase 4 — Mobile controls and HUD
-
-Goal: playable with touch only.
-
-**UI art for this phase and every later screen: `Assets/Layer Lab/GUI Pro-CasualGame`** (uGUI prefabs, TextMeshPro, Lilita One font). It replaces the older GUI Kit - Yellow Kid. Useful parts:
-- Buttons: `Button_Circle128` / `Button_Circle147` (action buttons), `Button_Square01–06` (pocket slots), `Button01_*_BtnText_*` (text buttons)
-- Sliders: `Slider_Basic*`, `Slider_Icon*`, `ResourceBar-Group_*` (health bar, throw charge bar)
-- Frames and labels: `BasicFrame_*`, `Label_*`, `Title_Flag*` (HUD panels, player counter)
-- Popups and toasts: `Popup_*`, `ToastMessage_*` (kill feed, errors, confirmations)
-- Ready-made screens to copy from `Prefabs_DemoScene_Panels`: `Lobby`, `Play_BattleVS`, `Loading`, `Title`, `Title_LoadingBar`, `ErrorNetwork`, `Popup_Setting`, `Popup_Setting_Language`, `Shop`, `Ranking`, `Popup_Signup`, `Popup_UserInfo`, `Character_Select`, `Equipment`
-- Rules: build screens by nesting these prefabs (do not edit the originals), keep one `Canvas` with `Canvas Scaler` set to Scale With Screen Size, and put game-specific scripts on our own objects, not on the package prefabs.
-
-**Input decision:** the project uses the legacy Input Manager (`Input.GetKey`), and the Input System package is not installed. For Phase 4 the touch UI is plain uGUI (`EventTrigger` / `IPointerDownHandler`) that writes into a small `TouchInput` holder read by `NetworkPlayer.GetNetworkInput`, so keyboard and touch work side by side. Install the Input System package only when gamepad support is wanted.
-
-- [x] 4.1 Create `TouchInput` (static holder for stick vector and button states) and make `NetworkPlayer.GetNetworkInput` combine it with the keyboard. Create the HUD canvas (Scale With Screen Size, safe-area aware) from the package prefabs. Add an `Assets/Scripts/UI` folder. *Done: `TouchInput` + `SafeArea` scripts in `Assets/Scripts/UI`, `NetworkPlayer.GetNetworkInput` merges touch and keyboard, scene has a `HUD Canvas` (1920x1080 reference, safe area child) and an EventSystem with the legacy input module (menu: Office Clash > Setup HUD Canvas). Tested: setting the stick value moved the player in play mode. No visible controls yet, those come with 4.2 and 4.3*
-- [x] 4.2 Floating virtual joystick (lower left of the screen) for movement, drawn with the package circle frames `BasicFrame_Circle77_Dark` / `_White`. `VirtualJoystick` in `Assets/Scripts/UI`, created in the scene by Office Clash > Setup Joystick. It rests faded at the bottom left and jumps to where the thumb lands. *Tested in play mode with simulated pointer events: direction and clamping work and a second finger is ignored. Not yet tried on a real phone. Needs 4.1*
-- [x] 4.3 Right-side buttons from the package circle buttons: Jump (label changes to GET UP when knocked down, tapping speeds it up), Grab/Drop, Throw L (left hand) and Throw R (right hand) with hold-to-charge. `TouchButton` and `JumpButtonLabel` in `Assets/Scripts/UI`, built by Office Clash > Setup Action Buttons. New `ThrowLeft` input so each throw button only throws from its own hand. Text labels for now, icons can replace them later. *Tested in play mode with simulated presses (taps, holds, quick taps, second finger). Not yet tried with the real player grabbing and throwing through the buttons, or on a phone. Needs 4.1, 3.4*
-- [x] 4.4 Pocket slot buttons (top right, package `Button_Square03_White`) showing the item icon, tappable to swap or stow (`PocketSlotUI`, `TouchButton`, built by Office Clash > Setup Pocket Slots). Icons for the seven items are rendered from the prefabs by Office Clash > Generate Item Icons (`Assets/Items/Icons`) and assigned to the `ItemData` assets; they are plain grey-shaded pictures, replace them with proper art later. *Tested in play mode: slot shows the icon when an item is pocketed, clears when emptied, and tapping an empty slot stows a hand item. Swapping two different items by tap is not verified (the test items were identical). Needs 3.5*
-- [x] 4.5 Aim: dragging off a throw button aims the throw (same axes as the stick), staying on the button uses auto-aim: the body turns towards the closest player within 40 degrees and 18 m in front (settings on `NetworkPlayer`: `autoAim`, `autoAimAngle`, `autoAimRange`). The arc preview follows the aim. `aimInput` added to `NetworkInputData`, `throwAim` networked on the player. Keyboard throws also use auto-aim. *Tested in play mode: drag aim values and dead zone, and a full throw with aim (screen up) flew exactly along the aimed direction with the thrower set. Auto-aim then passed with a dummy opponent: the throw direction matched the direction to the opponent exactly. Needs 4.3*
-- [x] 4.6 HUD built from package prefabs under `HUD Canvas/Safe Area/Status HUD` (menu: Office Clash > Setup Status HUD, script `HudController`): health bar and number (top left), players left and round time (top center), round banner (waiting / get ready / fight / eliminated / you win / round over), throw charge bar and the two hand item icons (bottom center), and a "TAP GET UP!" prompt. The temporary `OnGUI` text in `RoundManager` and the power bar in `ThrowAimUI` are removed (the aim line stays). *Tested in play mode on the host: waiting banner, health bar after damage, hand icon, charge bar while charging and hidden after the throw, get up prompt when knocked down and gone after standing up. Countdown, fight and win banners passed later with a dummy opponent (the eliminated banner is still untested). Needs 2.1, 2.9*
-- [x] 4.7 Health bar above each character: world-space canvas inside the player prefab with the package `Slider_Basic04_White`, tinted green, yellow or red by health, facing the camera, hidden for the local player (they have the HUD bar) and for eliminated players (`WorldHealthBar`, menu: Office Clash > Setup World Health Bar). *Tested in play mode with a dummy second player: bar visible above the opponent and hidden on the local player, follows health (100 to 83 after a hit), hidden after elimination*
-- [x] 4.8 Spectate controls: a NEXT button and a "WATCHING PLAYER n" label appear when the local player is eliminated, and the joystick, action buttons and pocket slots are hidden (`SpectateControls`, built by Office Clash > Setup Spectate Controls; `SpectateCamera` now exposes `IsSpectating`, `Target` and `RequestNext`; Tab still works on keyboard). *Tested in play mode with two dummy opponents: controls appear on elimination, NEXT cycles between opponents and wraps around, the camera keeps following after the local body is removed, and it moves to another player when the watched one is eliminated. The label shows "PLAYER -1" for the dummies only because they have no owner. Needs 2.10*
-- [ ] 4.9 Mobile camera framing for the touch layout (Cinemachine)
-- [ ] 4.10 Test on at least one small and one large phone screen (notch / safe area). *Needs 4.1–4.9*
-
----
-
-## Phase 5 — Menu, lobby, matchmaking
-
-Goal: launch the app, press Play, and end up in a match with other people.
-
-- [ ] 5.1 Create `Main Menu` scene using GUI Pro-CasualGame (start from its `Title` and `Lobby` panels): Quick Match, Play with Friends, Customize placeholder, Settings placeholder
-- [ ] 5.2 Quick Match: join any open session with fewer than 10 players, or create one. *Menu connected; an editor play test created a session, loaded Office, and spawned the local player. Joining an existing session and closing it when play starts still need a two-client test. Needs 5.1*
-- [ ] 5.3 Lobby state: player count "6/10", short countdown, auto-start when full or the timer ends. *Needs 5.2, 2.9*
-- [ ] 5.4 Private room by code (create, share, join). *Needs 5.2*
-- [ ] 5.5 Scene flow: Menu → Lobby → Office → Results → back to Menu, with Fusion scene loading handled. *Needs 5.3*
-- [ ] 5.6 Results screen (GUI Pro-CasualGame `Ranking` / `LevelUp` panels as a base): placement, eliminations, damage dealt, favorite item. *Needs 2.4, 2.9*
-- [ ] 5.7 Play-again path from results. *Needs 5.5, 5.6*
-- [ ] 5.8 Handle disconnects and host loss gracefully (return to menu with a message). *Needs 5.5*
-
----
-
-## Phase 6 — PlayFab accounts and Fusion authentication
-
-Goal: every player is a verified PlayFab account. Needed before economy or stats.
-
-- [ ] 6.1 Create the Office Clash PlayFab title; add PlayFab Unity SDK
-- [ ] 6.2 Guest login with `LoginWithCustomID` (device ID). *Needs 6.1*
-- [ ] 6.3 Lock client writes in the title API policy (currency, inventory, statistics). *Needs 6.1*
-- [ ] 6.4 Set up Photon custom authentication with the PlayFab provider in the Photon dashboard
-- [ ] 6.5 Call `GetPhotonAuthenticationToken` after login and pass the token into Fusion; PlayFab ID becomes the Photon `UserId`. *Needs 6.2, 6.4*
-- [ ] 6.6 Host reads each player's PlayFab ID on join. *Needs 6.5*
-- [ ] 6.7 Test: two accounts join a match with verified identities. *Needs 6.5, 5.2*
-
----
-
-## Phase 7 — Fun and performance pass
-
-Goal: 10 players on real phones at a stable frame rate. This is the biggest technical risk, so do the stress test as early as the earlier phases allow.
-
-- [ ] 7.1 10-device (or 10-client) stress test; record frame rate, bandwidth, host CPU. *Needs Phases 1–5*
-- [ ] 7.2 Profile and fix hot spots; set targets: 30 fps minimum on mid-range Android, 60 fps on recent iPhones. *Needs 7.1*
-- [ ] 7.3 Ragdoll LOD: fewer synced joints or simpler colliders for far-away remote players. *Needs 7.2*
-- [ ] 7.4 Mobile graphics: URP mobile settings, baked lighting, shadow and texture budgets
-- [ ] 7.5 Sprint with stamina bar (port `HandleEnergy`). *Needs 4.3*
-- [ ] 7.6 Dive/tackle (decide if it stays in). *Needs 2.2, 4.3*
-- [ ] 7.7 Pickups: Coffee (+30 HP), Energy drink, Super Grip, Bubble Wrap, with spawn points and respawn timers. *Needs 2.1, 1.5*
-- [ ] 7.8 Shrinking office: after 90 s, sections close and damage players inside until only the centre remains. *Needs 2.9, 2.2*
-- [ ] 7.9 Feedback: hit sounds per item class, "oof" voice lines, camera shake, haptics, kill feed, final-elimination slow-mo, paper and confetti particles. *Needs 2.2, 2.4*
-- [ ] 7.10 Balance pass: damage numbers, knockdown thresholds, shrink timing, item spawn rates through playtests; move tunables to PlayFab title data. *Needs 7.7, 7.8, 6.1*
-
----
-
-## Phase 8 — Content
-
-Goal: the game looks and feels like Office Clash instead of a prototype.
-
-- [ ] 8.1 Office worker character models rigged to the same bone layout as the Knight (so `SyncPhysicsObject` still works)
-- [ ] 8.2 10 distinct looks per match (shirt colour, tie, hair, glasses). *Needs 8.1*
-- [ ] 8.3 Replace the Knight in the player prefab and re-tune ragdoll joints. *Needs 8.1*
-- [ ] 8.4 Build the real open-plan office map: cubicles, lots of throwables, 10+ spawn points, item and pickup spawns, kill volume, shrink sections
-- [ ] 8.5 Second map: Rooftop with edges to fall off. *Needs 8.4 as a template*
-- [ ] 8.6 Optional small maps (server room, break room) for fewer players
-- [ ] 8.7 Settings screen (GUI Pro-CasualGame `Popup_Setting` and `Popup_Setting_Language`): sensitivity, graphics quality, sound. *Needs 5.1*
-- [ ] 8.8 Sign in with Apple and Google Play Games; upgrade a guest account by linking. *Needs 6.2*
-- [ ] 8.9 Write match results and stats to PlayFab through CloudScript (host calls it at match end); wins, eliminations, damage. *Needs 6.5, 5.6*
-- [ ] 8.10 Leaderboards from PlayFab statistics. *Needs 8.9*
-
----
-
-## Phase 9 — Cosmetics and economy
-
-Goal: the monetization base. Purely visual items, no pay-to-win.
-
-- [ ] 9.1 PlayFab Economy v2 catalog: outfits, ties, hats, glasses, mug skins, throw trails, victory emotes
-- [ ] 9.2 Soft currency earned by playing; CloudScript grants match rewards. *Needs 8.9*
-- [ ] 9.3 Equip screen (GUI Pro-CasualGame `Character_Select` / `Equipment` panels as a base) and loadout saved to title player data. *Needs 9.1, 8.2*
-- [ ] 9.4 Sync the equipped loadout into matches and apply it on every client. *Needs 9.3, 6.6*
-- [ ] 9.5 Store UI (GUI Pro-CasualGame `Shop` panel as a base) to buy cosmetics with soft currency. *Needs 9.1, 9.2*
-- [ ] 9.6 Unity IAP for premium currency or direct purchases, with receipt redemption through PlayFab (Apple/Google validation). *Needs 9.5*
-- [ ] 9.7 Decide the ad network (Unity Ads, AdMob or LevelPlay), then rewarded ads: double match rewards, daily free spin, verified by CloudScript. Light interstitials between matches only. *Needs 9.2*
-
----
-
-## Phase 10 — Dedicated server and launch prep
-
-Goal: move off client-host and ship to both stores.
-
-- [ ] 10.1 Confirm gameplay code uses `HasStateAuthority` rather than "is a player", so the server switch is mostly config
-- [ ] 10.2 Headless Linux Fusion dedicated server build (`GameMode.Server`). *Needs Phases 1–5*
-- [ ] 10.3 Host the server on PlayFab Multiplayer Servers; allocate and connect clients; move the match-end CloudScript call to the server. *Needs 10.2, 8.9*
-- [ ] 10.4 Reconnect and app-backgrounding handling (rejoin or forfeit). *Needs 5.8*
-- [ ] 10.5 Closed testing on TestFlight (external group) and Play Console (closed track) with real testers. *Needs 0.10*
-- [ ] 10.6 Store listings: create the app records in App Store Connect and Play Console under the existing organisation accounts, reserve the bundle ID / package name, then prepare icons, screenshots, privacy policy, age rating (cartoon violence)
-- [ ] 10.7 Compliance: Apple App Tracking Transparency prompt, Google Play Data Safety form, EU ad consent, in-app account deletion. *Needs 9.7, 8.8*
-- [ ] 10.8 Analytics and crash reporting
-- [ ] 10.9 Soft launch in one region, then global release. *Needs everything above*
+- [ ] Extra modes: team battle, knockout race or survival; additional maps such as Rooftop, server room and break room.
+- [ ] Office-worker character model/rig, varied appearances, cosmetic loadouts, extra props and map art.
+- [ ] Cosmetics catalog/store, premium purchases, receipt validation and rewarded ads; choose monetization and economy architecture deliberately rather than switching the current legacy implementation implicitly.
+- [ ] Clan, campaign/challenges, gamepad support, advanced bot navigation, ragdoll LOD, more VFX, haptics and other polish.

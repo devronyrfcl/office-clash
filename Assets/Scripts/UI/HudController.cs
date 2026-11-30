@@ -61,7 +61,7 @@ public class HudController : MonoBehaviour
             case RoundState.Waiting:
                 SetText(playersText, $"PLAYERS {PlayerHealth.All.Count}");
                 SetText(timerText, "--:--");
-                ShowBanner("WAITING", $"{PlayerHealth.All.Count}/{round.MinPlayers} players");
+                banner.SetActive(false);
                 break;
 
             case RoundState.Countdown:
@@ -72,7 +72,7 @@ public class HudController : MonoBehaviour
 
             case RoundState.Playing:
                 SetText(playersText, $"LEFT {round.AliveCount}");
-                SetText(timerText, FormatTime(round.PlayingElapsed));
+                SetText(timerText, FormatTime(round.MatchDurationSeconds > 0 ? round.RemainingTime : round.PlayingElapsed));
 
                 if (isLocalEliminated)
                     ShowBanner("ELIMINATED", "You are watching");
@@ -84,14 +84,16 @@ public class HudController : MonoBehaviour
 
             case RoundState.Ended:
                 SetText(playersText, $"LEFT {round.AliveCount}");
-                SetText(timerText, FormatTime(round.PlayingElapsed));
+                SetText(timerText, FormatTime(round.MatchDurationSeconds > 0 ? round.RemainingTime : round.PlayingElapsed));
 
                 bool localWon = health != null && round.Winner != Fusion.PlayerRef.None && round.Winner == health.Object.InputAuthority;
 
-                if (round.Winner == Fusion.PlayerRef.None)
-                    ShowBanner("DRAW", "Nobody is left");
+                if (round.BotWon)
+                    ShowBanner("ROUND OVER", "A bot wins");
+                else if (round.Winner == Fusion.PlayerRef.None)
+                    ShowBanner("DRAW", "Round ended in a tie");
                 else if (localWon)
-                    ShowBanner("YOU WIN!", "Last one standing");
+                    ShowBanner("YOU WIN!", "Round won");
                 else
                     ShowBanner("ROUND OVER", $"Player {round.Winner.PlayerId} wins");
                 break;

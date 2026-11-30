@@ -123,17 +123,23 @@ public class ItemSpawner : NetworkBehaviour
 
         for (int i = 0; i < pool.Length; i++)
         {
-            roll -= GetWeight(pool[i]);
+            float weight = GetWeight(pool[i]);
+            if (weight <= 0f) continue;
+            roll -= weight;
 
             if(roll <= 0f)
                 return pool[i];
         }
 
-        return pool[pool.Length - 1];
+        // Float rounding can leave a tiny positive remainder.
+        for (int i = pool.Length - 1; i >= 0; i--)
+            if (GetWeight(pool[i]) > 0f) return pool[i];
+        return null;
     }
 
-    static float GetWeight(NetworkObject prefab)
+    float GetWeight(NetworkObject prefab)
     {
+        if (prefab == null) return 0f;
         if(prefab != null && prefab.TryGetComponent(out ThrowableItem item) && item.Data != null)
             return item.Data.spawnWeight;
 

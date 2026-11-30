@@ -36,6 +36,13 @@ public class HandGrabHandler : MonoBehaviour
     Rigidbody heldBody;
 
     Collider[] heldColliders;
+    Vector3 localGripPoint;
+    bool largeHeldObject;
+
+    [Header("Held object physics")]
+    [Range(0f, 1f)] [SerializeField] float gravitySupport = 0.65f;
+    [Range(0f, 1f)] [SerializeField] float heldSpinDampingScale = 0.2f;
+    [Min(0f)] [SerializeField] float massResponsiveness = 0.12f;
 
     // Used to blend the held object towards a fixed point while throwing
     Vector3 anchorPosition;
@@ -61,6 +68,7 @@ public class HandGrabHandler : MonoBehaviour
     public SyncPhysicsObject Arm { get; private set; }
     public Rigidbody HeldBody => heldBody;
     public bool IsHolding => heldBody != null;
+    public static bool IsBodyHeld(Rigidbody body) => body != null && heldBodies.Contains(body);
 
     void Awake()
     {
@@ -128,6 +136,10 @@ public class HandGrabHandler : MonoBehaviour
         if(otherBody.GetComponentInParent<NetworkPlayer>() != null)
             return false;
 
+        ThrowableItem item = otherBody.GetComponentInParent<ThrowableItem>();
+        if (item != null && item.Data != null && item.Data.IsPushOnly)
+            return false;
+
         // Only the host can move networked objects
         NetworkObject otherObject = otherBody.GetComponentInParent<NetworkObject>();
 
@@ -158,8 +170,21 @@ public class HandGrabHandler : MonoBehaviour
 
         if(grabbedItem != null)
             grabbedItem.ClearThrower();
+        largeHeldObject = (grabbedItem != null && grabbedItem.Data != null && grabbedItem.Data.itemClass != ItemClass.Small) || heldBody.mass >= 2f;
 
-        // The object must never push or shake our own body while we carry it
+        // Pull at the point nearest the hand rather than pinning the centre of mass.
+        // Ignore the carrier while held so collision impulses cannot push the
+        // ragdoll. The prop still collides with the world and other players.
+        Vector3 gripPoint = heldBody.worldCenterOfMass;
+        float bestDistance = float.MaxValue;
+        foreach (Collider candidate in heldColliders)
+        {
+            if (candidate == null || !candidate.enabled || candidate.isTrigger) continue;
+            Vector3 point = GetClosestPoint(candidate);
+            float distance = (point - transform.position).sqrMagnitude;
+            if (distance < bestDistance) { bestDistance = distance; gripPoint = point; }
+        }
+        localGripPoint = heldBody.transform.InverseTransformPoint(gripPoint);
         SetIgnoreSelf(heldColliders, true);
 
         anchorBlend = 0f;
@@ -175,7 +200,8 @@ public class HandGrabHandler : MonoBehaviour
 
         heldBodies.Remove(heldBody);
 
-        // Collisions with our body come back once the object is clear of us
+        // Avoid immediately colliding with the thrower while the item clears the body.
+        SetIgnoreSelf(heldColliders, true);
         ReleasedBody releasedBody = new ReleasedBody();
         releasedBody.body = heldBody;
         releasedBody.colliders = heldColliders;
@@ -202,7 +228,7 @@ public class HandGrabHandler : MonoBehaviour
         ThrowableItem throwableItem = thrownBody.GetComponentInParent<ThrowableItem>();
 
         if(throwableItem != null)
-            throwableItem.OnThrown(networkPlayer.Object.InputAuthority, charge);
+            throwableItem.OnThrown(networkPlayer.Object.InputAuthority, charge, networkPlayer.Object.Id);
 
         thrownBody.WakeUp();
         thrownBody.linearVelocity = velocity;
@@ -227,7 +253,8 @@ public class HandGrabHandler : MonoBehaviour
         Vector3 handPosition = transform.position;
 
         // The hand got dragged away from the object, for example stuck behind a wall
-        if(Vector3.Distance(handPosition, heldBody.worldCenterOfMass) > breakDistance)
+        Vector3 gripPosition = heldBody.transform.TransformPoint(localGripPoint);
+        if(Vector3.Distance(handPosition, gripPosition) > breakDistance)
         {
             Release();
             return;
@@ -235,21 +262,18 @@ public class HandGrabHandler : MonoBehaviour
 
         Vector3 targetPosition = Vector3.Lerp(handPosition, anchorPosition, anchorBlend);
 
-        // Magnet, the object wants to move towards the hand with a capped speed and follows the speed of the hand
-        // Forces are only applied to the object, so our body is never pushed back
-        Vector3 desiredVelocity = Vector3.ClampMagnitude((targetPosition - heldBody.worldCenterOfMass) * pullGain, maxPullSpeed) + rigidbody3D.linearVelocity;
-
-        Vector3 acceleration = (desiredVelocity - heldBody.linearVelocity) * pullResponse;
-
-        // Cancel gravity so the object does not sag, gravity stays enabled on the rigidbody
-        acceleration -= Physics.gravity;
-
-        acceleration = Vector3.ClampMagnitude(acceleration, maxAcceleration);
-
-        heldBody.AddForce(acceleration, ForceMode.Acceleration);
-
-        // Calm down any spinning
-        heldBody.AddTorque(-heldBody.angularVelocity * angularDamping, ForceMode.Acceleration);
+        // A spring-like pull at the contact point creates torque as the object
+        // lags behind the hand. Heavy objects respond more slowly and retain weight.
+        Vector3 gripVelocity = heldBody.GetPointVelocity(gripPosition);
+        float response = pullResponse / (1f + Mathf.Max(0f, heldBody.mass) * massResponsiveness);
+        float pullSpeedLimit = largeHeldObject ? Mathf.Min(maxPullSpeed, 3f) : maxPullSpeed;
+        Vector3 desiredVelocity = Vector3.ClampMagnitude((targetPosition - gripPosition) * pullGain, pullSpeedLimit) + rigidbody3D.linearVelocity;
+        Vector3 acceleration = (desiredVelocity - gripVelocity) * response - Physics.gravity * gravitySupport;
+        float accelerationLimit = largeHeldObject ? Mathf.Min(maxAcceleration, 25f) : maxAcceleration;
+        acceleration = Vector3.ClampMagnitude(acceleration, accelerationLimit);
+        Vector3 force = acceleration * heldBody.mass;
+        heldBody.AddForceAtPosition(force, gripPosition, ForceMode.Force);
+        heldBody.AddTorque(-heldBody.angularVelocity * angularDamping * heldSpinDampingScale, ForceMode.Acceleration);
     }
 
     void UpdateReleasedBodies()

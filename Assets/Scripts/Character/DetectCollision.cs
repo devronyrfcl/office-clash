@@ -50,16 +50,19 @@ public class DetectCollision : MonoBehaviour
         if(playerHealth != null && playerHealth.IsEliminated)
             return;
 
-        //Only thrown items hurt, and never their own thrower
+        //Only recently thrown or pushed items hurt, never the player who moved them.
         if(!item.IsDangerous)
             return;
 
-        if(item.LastThrower == networkPlayer.Object.InputAuthority)
+        if (item.LastThrowerObject.IsValid && item.LastThrowerObject == networkPlayer.Object.Id)
+            return;
+        if (!item.LastThrowerObject.IsValid && item.LastThrower != Fusion.PlayerRef.None && item.LastThrower == networkPlayer.Object.InputAuthority)
             return;
 
         float speed = collision.relativeVelocity.magnitude;
 
-        if(speed < minHitSpeed)
+        float requiredSpeed = item.IsPushOnly ? 1.2f : minHitSpeed;
+        if(speed < requiredSpeed || (item.IsPushOnly && item.MotionSpeed < 1.0f))
             return;
 
         ItemData data = item.Data;
@@ -71,7 +74,8 @@ public class DetectCollision : MonoBehaviour
         {
             float damage = data.baseDamage * Mathf.Clamp(speed / fullDamageSpeed, 0.2f, 1.25f);
 
-            playerHealth.ApplyDamage(damage, item.LastThrower);
+            playerHealth.ApplyDamage(damage, item.LastThrower, false,
+                item.LastThrower == Fusion.PlayerRef.None && item.LastThrowerObject.IsValid, item.LastThrowerObject);
         }
 
         item.ConsumeHit();

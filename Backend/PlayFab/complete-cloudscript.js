@@ -16,6 +16,80 @@ function playerDisplayName() {
     return result.PlayerProfile && result.PlayerProfile.DisplayName || "Unknown Player";
 }
 
+// Each invitation has a separate internal-data key so simultaneous senders do
+// not overwrite one another. Only the recipient can list or dismiss it.
+var MATCH_INVITE_PREFIX = "MatchInvite_";
+var MATCH_INVITE_TTL_MS = 2 * 60 * 1000;
+
+// DRAFT: keep custom matches disabled until this fee is hardened and tested.
+// Legacy currency and lock writes are not atomic, and the room is player-hosted.
+// Ambiguous transactions, concurrent spending, refunds and bypass require a
+// trusted service/reconciliation; this handler alone is not production-ready.
+handlers.payCustomRoomFee = function (args) {
+    var settings = server.GetTitleInternalData({ Keys: ["CustomMatchPaymentsEnabled"] });
+    if (!settings.Data || settings.Data.CustomMatchPaymentsEnabled !== "true")
+        return JSON.stringify({ ok: false, message: "Custom rooms are not available yet." });
+    if (!currentPlayerId || !args || !/^[a-f0-9]{32}$/.test(args.operationId || ""))
+        return JSON.stringify({ ok: false, message: "Invalid room request." });
+    var key = "CustomRoomFee_" + args.operationId;
+    var previous = server.GetUserInternalData({ PlayFabId: currentPlayerId, Keys: [key] }).Data || {};
+    if (previous[key] && previous[key].Value === "paid") return JSON.stringify({ ok: true });
+    var balance = server.GetUserInventory({ PlayFabId: currentPlayerId }).VirtualCurrency || {};
+    if (typeof balance.GD !== "number") return JSON.stringify({ ok: false, message: "Gold currency is unavailable." });
+    if (balance.GD < 100) return JSON.stringify({ ok: false, message: "You need 100 Gold to create a room." });
+    try { server.CreateSharedGroup({ SharedGroupId: "roomfee_" + currentPlayerId + "_" + args.operationId }); }
+    catch (e) { return JSON.stringify({ ok: false, uncertain: true, message: "Could not confirm this room payment. Check your balance before trying again." }); }
+    try {
+        var result = server.SubtractUserVirtualCurrency({ PlayFabId: currentPlayerId, VirtualCurrency: "GD", Amount: 100 });
+        if (!result || typeof result.Balance !== "number" || result.Balance < 0 || typeof result.BalanceChange !== "number" || Math.abs(result.BalanceChange) !== 100) throw "Unconfirmed debit";
+        var data = {}; data[key] = "paid";
+        server.UpdateUserInternalData({ PlayFabId: currentPlayerId, Data: data });
+        return JSON.stringify({ ok: true });
+    } catch (e) {
+        return JSON.stringify({ ok: false, uncertain: true, message: "Could not confirm the Gold charge. Check your balance before trying again." });
+    }
+};
+
+handlers.sendMatchInvitation = function (args) {
+    if (!currentPlayerId || !args || !/^[A-Fa-f0-9]{1,32}$/.test(args.friendId || "") ||
+        !/^[a-f0-9]{32}$/.test(args.inviteId || "") || !/^OC-[a-f0-9]{32}$/.test(args.room || "") ||
+        !/^[a-z0-9-]{2,24}$/.test(args.region || ""))
+        return JSON.stringify({ ok: false, message: "Invalid invitation." });
+    if (args.friendId === currentPlayerId) return JSON.stringify({ ok: false, message: "You cannot invite yourself." });
+    var friends = server.GetFriendsList({ PlayFabId: currentPlayerId }).Friends || [];
+    var found = false;
+    for (var i = 0; i < friends.length; i++) if (friends[i].FriendPlayFabId === args.friendId) { found = true; break; }
+    if (!found) return JSON.stringify({ ok: false, message: "Add this player as a friend first." });
+    var key = MATCH_INVITE_PREFIX + args.inviteId;
+    var data = {};
+    data[key] = JSON.stringify({ id: args.inviteId, senderId: currentPlayerId, senderName: playerDisplayName(), room: args.room, region: args.region, expiresAt: Date.now() + MATCH_INVITE_TTL_MS });
+    server.UpdateUserInternalData({ PlayFabId: args.friendId, Data: data });
+    return JSON.stringify({ ok: true });
+};
+
+handlers.getMatchInvitations = function () {
+    if (!currentPlayerId) throw "Player must be signed in";
+    var data = server.GetUserInternalData({ PlayFabId: currentPlayerId }).Data || {};
+    var invitations = [], expired = [], now = Date.now();
+    for (var key in data) {
+        if (!Object.prototype.hasOwnProperty.call(data, key) || !/^MatchInvite_[a-f0-9]{32}$/.test(key)) continue;
+        try {
+            var value = JSON.parse(data[key].Value);
+            if (!value || value.expiresAt <= now || !/^OC-[a-f0-9]{32}$/.test(value.room || "") || !/^[a-z0-9-]{2,24}$/.test(value.region || "")) expired.push(key);
+            else invitations.push(value);
+        } catch (e) { expired.push(key); }
+    }
+    if (expired.length) server.UpdateUserInternalData({ PlayFabId: currentPlayerId, KeysToRemove: expired });
+    invitations.sort(function (a, b) { return a.expiresAt - b.expiresAt; });
+    return JSON.stringify({ invitations: invitations.slice(0, 25), serverTime: now });
+};
+
+handlers.dismissMatchInvitation = function (args) {
+    if (!currentPlayerId || !args || !/^[a-f0-9]{32}$/.test(args.inviteId || "")) throw "Invalid invitation";
+    server.UpdateUserInternalData({ PlayFabId: currentPlayerId, KeysToRemove: [MATCH_INVITE_PREFIX + args.inviteId] });
+    return JSON.stringify({ ok: true });
+};
+
 handlers.newUserRegistered = function (args) {
     discordNotify("Hello, " + playerDisplayName() + ". Welcome to Office Clash. Player ID is: " + currentPlayerId);
 };
@@ -267,4 +341,20 @@ handlers.claimDailyLoginReward = function (args) {
     } catch (e) {
         return JSON.stringify({ ok: false, uncertain: true, message: "The reward could not be confirmed. Check your balance or contact support before retrying." });
     }
+};
+
+// Return only the profile fields needed by the friends UI. Verify membership
+// server-side rather than trusting a player ID supplied by the client.
+handlers.getFriendProfile = function (args) {
+    if (!currentPlayerId || !args || typeof args.playFabId !== "string" || !args.playFabId) throw "Invalid friend";
+    var friends = server.GetFriendsList({ PlayFabId: currentPlayerId }).Friends || [];
+    var friend = null;
+    for (var i = 0; i < friends.length; i++) if (friends[i].FriendPlayFabId === args.playFabId) { friend = friends[i]; break; }
+    if (!friend) throw "Player is not in your friends list";
+    var data = server.GetUserReadOnlyData({ PlayFabId: args.playFabId, Keys: ["Level", "XP"] }).Data || {};
+    var avatarData = server.GetUserData({ PlayFabId: args.playFabId, Keys: ["ProfileAvatar"] }).Data || {};
+    var level = readInteger(data, "Level", 1, 1);
+    var xp = readInteger(data, "XP", 0, 0);
+    return JSON.stringify({ name: friend.TitleDisplayName || friend.Username || "Player", level: level, xp: xp,
+        xpTarget: xpForNextLevel(level), avatar: avatarData.ProfileAvatar ? avatarData.ProfileAvatar.Value : "" });
 };

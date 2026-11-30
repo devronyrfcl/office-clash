@@ -4,7 +4,7 @@ using UnityEngine;
 //so both work at the same time. Written by UI scripts, read once per network input
 public static class TouchInput
 {
-    const int ButtonCount = 8;
+    const int ButtonCount = 9;
 
     //Movement from the on-screen stick, length 0 to 1
     public static Vector2 Move { get; set; }

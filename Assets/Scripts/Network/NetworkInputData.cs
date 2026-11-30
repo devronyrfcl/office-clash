@@ -10,7 +10,8 @@ public enum InputButton
     ThrowSecond,
     SwapPocket1,
     SwapPocket2,
-    ThrowLeft
+    ThrowLeft,
+    Push
 }
 
 public struct NetworkInputData : INetworkInput

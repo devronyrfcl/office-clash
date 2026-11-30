@@ -25,6 +25,7 @@ public class ProfileAvatarPicker : MonoBehaviour
     bool loaded;
 
     public Sprite CurrentAvatar => current >= 0 && current < avatars.Length ? avatars[current] : null;
+    public Sprite FindAvatar(string spriteName) => System.Array.Find(avatars, sprite => sprite != null && sprite.name == spriteName);
 
     void Awake()
     {

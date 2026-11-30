@@ -22,6 +22,7 @@ public class PlayerHealth : NetworkBehaviour
 
     //Last player that hurt us, used to credit eliminations
     [Networked] public PlayerRef LastAttacker { get; set; }
+    [Networked] public NetworkId LastAttackerObject { get; set; }
 
     [Networked] TickTimer invulnerableTimer { get; set; }
     [Networked] TickTimer despawnTimer { get; set; }
@@ -68,7 +69,7 @@ public class PlayerHealth : NetworkBehaviour
     }
 
     //Host only. Returns true when the damage was applied
-    public bool ApplyDamage(float amount, PlayerRef attacker, bool ignoreRoundState = false)
+    public bool ApplyDamage(float amount, PlayerRef attacker, bool ignoreRoundState = false, bool clearAttacker = false, NetworkId attackerObject = default)
     {
         if (!HasStateAuthority || IsEliminated)
             return false;
@@ -78,15 +79,31 @@ public class PlayerHealth : NetworkBehaviour
 
         int damage = Mathf.Max(1, Mathf.RoundToInt(amount));
 
+        int previousHealth = Health;
         Health = Mathf.Max(0, Health - damage);
 
-        if (attacker != PlayerRef.None)
+        if (clearAttacker || attacker != PlayerRef.None || attackerObject.IsValid)
+        {
             LastAttacker = attacker;
+            LastAttackerObject = attackerObject;
+        }
+        if (RoundManager.Instance != null)
+            RoundManager.Instance.RecordDamage(this, attacker, attackerObject, previousHealth - Health);
 
         if (Health == 0)
             Eliminate();
 
         return true;
+    }
+
+    [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
+    public void RPC_GiveUp()
+    {
+        if (!HasStateAuthority || IsEliminated) return;
+        Health = 0;
+        LastAttacker = PlayerRef.None;
+        LastAttackerObject = default;
+        Eliminate();
     }
 
     public void Heal(int amount)
@@ -108,6 +125,8 @@ public class PlayerHealth : NetworkBehaviour
     void Eliminate()
     {
         IsEliminated = true;
+        if (RoundManager.Instance != null)
+            RoundManager.Instance.RecordElimination(this, LastAttacker, LastAttackerObject);
         despawnTimer = TickTimer.CreateFromSeconds(Runner, despawnDelay);
 
         if (networkPlayer != null)

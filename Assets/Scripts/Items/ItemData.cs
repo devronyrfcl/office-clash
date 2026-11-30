@@ -7,12 +7,21 @@ public enum ItemClass : byte
     Big
 }
 
+public enum PushStyle : byte
+{
+    None,
+    Wheeled,
+    Tumbling
+}
+
 [CreateAssetMenu(fileName = "ItemData", menuName = "Office Clash/Item Data")]
 public class ItemData : ScriptableObject
 {
     public string displayName;
     public Sprite icon;
     public ItemClass itemClass = ItemClass.Small;
+    public PushStyle pushStyle = PushStyle.None;
+    public bool IsPushOnly => pushStyle != PushStyle.None;
 
     [Header("Damage")]
     public float baseDamage = 10f;

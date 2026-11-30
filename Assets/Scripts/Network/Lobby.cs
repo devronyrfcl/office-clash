@@ -36,6 +36,7 @@ public class Lobby : MonoBehaviour
     [SerializeField] Button loginButton;
     [SerializeField] Button loginClose;
     [SerializeField] Button showSignupButton;
+    [SerializeField] Button forgotPasswordButton;
 
     [Header("Notification")]
     [SerializeField] GameObject notification;
@@ -68,6 +69,7 @@ public class Lobby : MonoBehaviour
         loginButton.onClick.AddListener(LogIn);
         showLoginButton.onClick.AddListener(ShowLogin);
         showSignupButton.onClick.AddListener(ShowSignup);
+        if (forgotPasswordButton != null) forgotPasswordButton.onClick.AddListener(SendPasswordRecovery);
         notificationClose.onClick.AddListener(CloseNotification);
         notificationOk.onClick.AddListener(CloseNotification);
         signupPassword.contentType = TMP_InputField.ContentType.Password;
@@ -239,6 +241,7 @@ public class Lobby : MonoBehaviour
     void ShowSignup() { if (!busy) { loginPanel.SetActive(false); signupPanel.SetActive(true); } }
     void CloseNotification() { notification.SetActive(false); }
     void Notify(string heading, string message) { notificationTitle.text = heading; notificationInfo.text = message; notification.SetActive(true); notification.transform.SetAsLastSibling(); }
+    public void ShowMatchError(string message) { Notify("Match unavailable", message); }
     public void ShowStatsError() { Notify("Stats unavailable", "Could not load your player information. Please try again later."); }
     public void ShowAvatarError(string message) { Notify("Profile picture", message); }
 
@@ -261,7 +264,7 @@ public class Lobby : MonoBehaviour
         busy = true;
         signupButton.interactable = false;
         PlayFabClientAPI.RegisterPlayFabUser(new RegisterPlayFabUserRequest
-        { Email = email, Username = username, Password = password, RequireBothUsernameAndEmail = true },
+        { Email = email, Username = username, DisplayName = username, Password = password, RequireBothUsernameAndEmail = true },
             result => FinishManualLogin(email, password, true), AuthenticationFailed);
     }
 
@@ -275,6 +278,26 @@ public class Lobby : MonoBehaviour
         loginButton.interactable = false;
         PlayFabClientAPI.LoginWithEmailAddress(new LoginWithEmailAddressRequest { Email = email, Password = password },
             result => FinishManualLogin(email, password, remember), AuthenticationFailed);
+    }
+
+    public void SendPasswordRecovery()
+    {
+        if (busy) return;
+        string email = loginEmail != null ? loginEmail.text.Trim() : "";
+        if (string.IsNullOrWhiteSpace(email)) { Notify("Reset password", "Enter your account email first."); return; }
+        if (string.IsNullOrWhiteSpace(PlayFabSettings.TitleId)) { Notify("Reset password", "Account recovery is unavailable right now."); return; }
+        busy = true;
+        if (forgotPasswordButton != null) forgotPasswordButton.interactable = false;
+        PlayFabClientAPI.SendAccountRecoveryEmail(new SendAccountRecoveryEmailRequest { Email = email, TitleId = PlayFabSettings.TitleId },
+            result => RecoveryFinished(true), error => RecoveryFinished(error.Error == PlayFabErrorCode.AccountNotFound));
+    }
+
+    void RecoveryFinished(bool accepted)
+    {
+        if (this == null) return;
+        busy = false;
+        if (forgotPasswordButton != null) forgotPasswordButton.interactable = true;
+        Notify("Reset password", accepted ? "If an account exists for this email, a recovery message will be sent. Check your inbox and spam folder." : "Could not request a recovery email. Please try again later.");
     }
 
     void FinishManualLogin(string email, string password, bool remember)

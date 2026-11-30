@@ -46,6 +46,7 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
 
     //Set from Update and cleared when the input is sent, so short taps between ticks are not lost
     bool isJumpButtonPressed = false;
+    bool isPushButtonPressed = false;
     bool isReviveButtonPressed = false;
     bool isGrabButtonPressed = false;
     bool isThrowButtonHeld = false;
@@ -70,7 +71,7 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
     [Header("Aim")]
     //Without manual aim the throw turns towards the closest player in front of us
     [SerializeField] bool autoAim = true;
-    [SerializeField] float autoAimAngle = 40f;
+    [SerializeField] float autoAimAngle = 10f;
     [SerializeField] float autoAimRange = 18f;
     [SerializeField] float aimTurnSpeed = 450f;
 
@@ -94,6 +95,15 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
     [Networked, Capacity(10)] public NetworkArray<Quaternion> networkPhysicsSyncedRotations { get; }
 
     [Networked] public float networkedMovementSpeed { get; set; }
+    [Networked] public NetworkBool IsBot { get; set; }
+    [Networked] public int BotProfileSeed { get; set; }
+    float botNextGrabTime;
+    float botNextShoveTime;
+    public void SetAsBot()
+    {
+        IsBot = true;
+        BotProfileSeed = Random.Range(1, int.MaxValue);
+    }
 
     //Grab and throw state, decided by the host
     [Networked] public GrabState grabState { get; set; }
@@ -110,6 +120,13 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
 
     //Buttons from the last input, used to find which ones were just pressed
     [Networked] NetworkButtons previousButtons { get; set; }
+    [Networked] NetworkBool jumpNeedsLanding { get; set; }
+    [Networked] TickTimer jumpRearmDelay { get; set; }
+    [Networked] TickTimer pushCooldown { get; set; }
+    readonly Collider[] pushHits = new Collider[64];
+    [SerializeField] float pushRange = 2.2f;
+    [SerializeField] float pushSpeedChange = 3f;
+    [SerializeField] float pushCooldownSeconds = 0.7f;
 
     //Only used by the host
     bool hasReleasedThrow = false;
@@ -145,11 +162,19 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
     // Update is called once per frame
     void Update()
     {
+        if (MatchPauseMenu.IsOpen)
+        {
+            moveInputVector = Vector2.zero;
+            isJumpButtonPressed = isPushButtonPressed = isReviveButtonPressed = isGrabButtonPressed = false;
+            isThrowButtonHeld = isThrowSecondButtonHeld = isSwapPocket1Pressed = isSwapPocket2Pressed = false;
+            return;
+        }
         //move input
         moveInputVector.x = Input.GetAxis("Horizontal");
         moveInputVector.y = Input.GetAxis("Vertical");
 
         isJumpButtonPressed |= Input.GetKey(KeyCode.Space);
+        isPushButtonPressed |= Input.GetKey(KeyCode.E);
         isReviveButtonPressed |= Input.GetKey(KeyCode.R);
         isGrabButtonPressed |= Input.GetKey(KeyCode.G);
         isThrowButtonHeld |= Input.GetKey(KeyCode.F);
@@ -172,16 +197,29 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
             isGrounded = false;
 
             //Check if we are grounded
-            int numberOfHits = Physics.SphereCastNonAlloc(transform.position, 0.1f, transform.up * -1f, raycastHits, 0.5f);
+            int numberOfHits = Physics.SphereCastNonAlloc(transform.position, 0.1f, Vector3.down, raycastHits, 0.5f, ~0, QueryTriggerInteraction.Ignore);
 
             for (int i = 0; i < numberOfHits; i++)
             {
                 //ignore self hits
-                if (raycastHits[i].collider.gameObject == gameObject)
+                Collider hitCollider = raycastHits[i].collider;
+                if (hitCollider == null || hitCollider.transform.IsChildOf(transform))
+                    continue;
+                // Walls and overhead contacts do not count as a surface underfoot.
+                if (Vector3.Dot(raycastHits[i].normal, Vector3.up) < 0.5f)
                     continue;
 
                 isGrounded = true;
                 break;
+            }
+
+            // The probe can keep seeing the ground throughout a short jump.
+            // Rearm once takeoff has had time to begin and the player is back
+            // over a walkable surface while no longer rising.
+            if (jumpNeedsLanding && jumpRearmDelay.Expired(Runner) && isGrounded && rigidbody3D.linearVelocity.y <= 0.05f)
+            {
+                jumpNeedsLanding = false;
+                jumpRearmDelay = TickTimer.None;
             }
 
             //apply extra gravity to character to make it less floaty
@@ -195,7 +233,14 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
             
         }
         
-        bool hasInput = GetInput(out NetworkInputData networkInputData);
+        NetworkInputData networkInputData;
+        bool hasInput;
+        if (IsBot && Object.HasStateAuthority)
+        {
+            networkInputData = GetBotInput();
+            hasInput = true;
+        }
+        else hasInput = GetInput(out networkInputData);
 
         if(hasInput)
             lastAimInput = networkInputData.aimInput;
@@ -227,8 +272,10 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
 
                     
                 }
-                if (pressedButtons.IsSet(InputButton.Jump) && isGrounded)
+                if (pressedButtons.IsSet(InputButton.Jump) && isGrounded && !jumpNeedsLanding)
                 {
+                    jumpNeedsLanding = true;
+                    jumpRearmDelay = TickTimer.CreateFromSeconds(Runner, 0.2f);
                     rigidbody3D.AddForce(transform.up * 20f, ForceMode.Impulse);
                 }
             }
@@ -253,7 +300,11 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
                 MakeActiveRagdoll();
 
             if(!IsEliminated)
+            {
                 UpdateGrab(buttons, pressedButtons);
+                if (!isKnockedDown && pressedButtons.IsSet(InputButton.Push) && pushCooldown.ExpiredOrNotRunning(Runner))
+                    PushNearbyProp();
+            }
 
             //update the joint rotation based on the animation
             for (int i = 0; i < syncPhysicsObjects.Length; i++)
@@ -304,14 +355,126 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
 
         if (Object.HasInputAuthority)
         {
-            cinemachineBrain.ManualUpdate();
-            cinemachineVirtualCamera.UpdateCameraState(Vector3.up, Runner.LocalAlpha);
+            if (cinemachineBrain != null) cinemachineBrain.ManualUpdate();
+            if (cinemachineVirtualCamera != null) cinemachineVirtualCamera.UpdateCameraState(Vector3.up, Runner.LocalAlpha);
         }
+    }
+
+    public bool CanPushChair()
+    {
+        return Object != null && Object.IsValid && !IsEliminated && !isKnockedDown && FindPushableChair(false) != null;
+    }
+
+    ThrowableItem FindPushableChair(bool requireAuthority)
+    {
+        if (rigidbody3D == null) return null;
+        Vector3 origin = rigidbody3D.worldCenterOfMass;
+        Vector3 forward = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+        if (forward.sqrMagnitude < 0.01f) return null;
+        int count = Physics.OverlapSphereNonAlloc(origin, pushRange, pushHits, ~0, QueryTriggerInteraction.Ignore);
+        ThrowableItem best = null;
+        float bestDistance = float.MaxValue;
+        for (int i = 0; i < count; i++)
+        {
+            Collider collider = pushHits[i];
+            if (collider == null) continue;
+            ThrowableItem item = collider.GetComponentInParent<ThrowableItem>();
+            if (item == null || item.Data == null || item.Data.pushStyle != PushStyle.Wheeled || item.IsPocketed) continue;
+            if (requireAuthority && !item.HasStateAuthority) continue;
+            Rigidbody body = collider.attachedRigidbody;
+            if (body == null || (requireAuthority && body.isKinematic)) continue;
+            Vector3 delta = collider.ClosestPoint(origin) - origin;
+            Vector3 flat = Vector3.ProjectOnPlane(delta, Vector3.up);
+            if (flat.sqrMagnitude > 0.01f && Vector3.Dot(forward, flat.normalized) < 0.25f) continue;
+            float distance = delta.sqrMagnitude;
+            if (distance < bestDistance) { bestDistance = distance; best = item; }
+        }
+        return best;
+    }
+
+    void PushNearbyProp()
+    {
+        ThrowableItem chair = FindPushableChair(true);
+        if (chair == null) return;
+        Rigidbody target = chair.GetComponent<Rigidbody>();
+        if (target == null || target.isKinematic) return;
+        pushCooldown = TickTimer.CreateFromSeconds(Runner, pushCooldownSeconds);
+        Vector3 forward = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+        chair.OnThrown(Object.InputAuthority, 0f, Object.Id);
+        target.WakeUp();
+        target.AddForceAtPosition(forward * pushSpeedChange * target.mass,
+            target.worldCenterOfMass + Vector3.up * 0.1f, ForceMode.Impulse);
+    }
+
+    // Simple host-controlled opponents: find an item, then approach and throw
+    // toward the nearest living opponent. They use the same inventory and physics.
+    NetworkInputData GetBotInput()
+    {
+        var input = new NetworkInputData();
+        if (IsEliminated || isKnockedDown || (RoundManager.Instance != null && RoundManager.Instance.State != RoundState.Playing)) return input;
+        PlayerHealth opponent = null;
+        float nearestOpponent = float.MaxValue;
+        foreach (var candidate in PlayerHealth.All)
+        {
+            if (candidate == null || candidate.IsEliminated || candidate.gameObject == gameObject) continue;
+            float distance = (candidate.transform.position - transform.position).sqrMagnitude;
+            if (distance < nearestOpponent) { nearestOpponent = distance; opponent = candidate; }
+        }
+        if (opponent == null) return input;
+        Vector3 towardOpponent = Vector3.ProjectOnPlane(opponent.transform.position - transform.position, Vector3.up);
+        if (towardOpponent.sqrMagnitude > 0.01f)
+        {
+            Vector3 aim = towardOpponent.normalized;
+            input.aimInput = new Vector2(aim.x, -aim.z);
+        }
+        bool armed = playerInventory != null && playerInventory.HasHandItem;
+        // A nearby opponent can be shoved when no prop is available.
+        if (!armed && nearestOpponent <= 2.25f && Time.time >= botNextShoveTime)
+        {
+            botNextShoveTime = Time.time + 1.5f;
+            opponent.ApplyDamage(8f, PlayerRef.None, false, true, Object.Id);
+        }
+        Vector3 destination = opponent.transform.position;
+        if (!armed)
+        {
+            ThrowableItem nearest = null;
+            float best = float.MaxValue;
+            foreach (var item in ThrowableItem.Active)
+            {
+                if (item == null || item.IsPocketed || item.IsPushOnly || item.Data == null) continue;
+                var itemBody = item.GetComponent<Rigidbody>();
+                if (itemBody == null || itemBody.isKinematic || HandGrabHandler.IsBodyHeld(itemBody)) continue;
+                float distance = (item.transform.position - transform.position).sqrMagnitude;
+                if (distance < best && distance <= 144f) { best = distance; nearest = item; }
+            }
+            if (nearest != null)
+            {
+                destination = nearest.transform.position;
+                if (best < 4f && Time.time >= botNextGrabTime)
+                {
+                    input.buttons.Set(InputButton.Grab, true);
+                    botNextGrabTime = Time.time + 0.7f;
+                }
+            }
+        }
+        else
+        {
+            if (grabState == GrabState.None || (grabState == GrabState.Charging && throwCharge < 0.75f))
+                input.buttons.Set(InputButton.Throw, true);
+        }
+        Vector3 direction = Vector3.ProjectOnPlane(destination - transform.position, Vector3.up);
+        if (direction.sqrMagnitude > (armed ? 9f : 0.36f))
+        {
+            direction.Normalize();
+            input.movementInput = new Vector2(direction.x, -direction.z);
+        }
+        return input;
     }
 
     public NetworkInputData GetNetworkInput()
     {
         NetworkInputData networkInputData = new NetworkInputData();
+        if (MatchPauseMenu.IsOpen) { TouchInput.Reset(); return networkInputData; }
 
         //The on-screen stick wins when it is used, otherwise the keyboard
         networkInputData.movementInput = TouchInput.Move.sqrMagnitude > 0.01f ? TouchInput.Move : moveInputVector;
@@ -328,10 +491,12 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
         networkInputData.buttons.Set(InputButton.Throw, isThrowButtonHeld || Input.GetKey(KeyCode.F) || TouchInput.Consume(InputButton.Throw));
         networkInputData.buttons.Set(InputButton.ThrowSecond, isThrowSecondButtonHeld || Input.GetKey(KeyCode.T) || TouchInput.Consume(InputButton.ThrowSecond));
         networkInputData.buttons.Set(InputButton.ThrowLeft, TouchInput.Consume(InputButton.ThrowLeft));
+        networkInputData.buttons.Set(InputButton.Push, isPushButtonPressed || Input.GetKey(KeyCode.E) || TouchInput.Consume(InputButton.Push));
         networkInputData.buttons.Set(InputButton.SwapPocket1, isSwapPocket1Pressed || Input.GetKey(KeyCode.Z) || TouchInput.Consume(InputButton.SwapPocket1));
         networkInputData.buttons.Set(InputButton.SwapPocket2, isSwapPocket2Pressed || Input.GetKey(KeyCode.X) || TouchInput.Consume(InputButton.SwapPocket2));
 
         isJumpButtonPressed = false;
+        isPushButtonPressed = false;
         isReviveButtonPressed = false;
         isGrabButtonPressed = false;
         isThrowButtonHeld = false;
@@ -447,6 +612,8 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
 
     //The button that started the current charge, the throw ends when it is released
     InputButton chargingButton = InputButton.Throw;
+    PlayerHealth lockedAimTarget;
+    Vector3 aimAssistStartForward;
 
     void UpdateGrab(NetworkButtons buttons, NetworkButtons pressedButtons)
     {
@@ -515,6 +682,8 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
             return;
 
         chargingButton = button;
+        aimAssistStartForward = GetFlatForward();
+        lockedAimTarget = autoAim ? FindClosestAimTarget(aimAssistStartForward) : null;
         heldHandIndex = (byte)hand;
         heldObjectId = playerInventory.GetHandItem(hand);
         throwCharge = 0f;
@@ -536,6 +705,7 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
         throwCharge = 0f;
         heldObjectId = default;
         throwAim = Vector2.zero;
+        lockedAimTarget = null;
     }
 
     Vector3 GetFlatForward()
@@ -562,11 +732,16 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
         //Dragging away from the throw button aims. The axes are the same as for walking
         if(lastAimInput.sqrMagnitude > 0.25f)
             aim = new Vector2(lastAimInput.x, -lastAimInput.y).normalized;
-        else if(autoAim && TryFindAutoAimTarget(out Vector3 targetPosition))
+        else if (autoAim && lockedAimTarget != null && lockedAimTarget.Object != null &&
+                 lockedAimTarget.Object.IsValid && !lockedAimTarget.IsEliminated)
         {
-            Vector3 toTarget = targetPosition - transform.position;
-
-            aim = new Vector2(toTarget.x, toTarget.z).normalized;
+            Vector3 toTarget = lockedAimTarget.transform.position - transform.position;
+            toTarget.y = 0f;
+            float distance = toTarget.magnitude;
+            // Keep the initially selected target only while it remains within
+            // the original 10-degree cone and range; do not switch targets.
+            if (distance >= 0.5f && distance <= autoAimRange && Vector3.Angle(aimAssistStartForward, toTarget) <= autoAimAngle)
+                aim = new Vector2(toTarget.x, toTarget.z).normalized;
         }
 
         throwAim = aim;
@@ -580,42 +755,23 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
         mainJoint.targetRotation = Quaternion.RotateTowards(mainJoint.targetRotation, desiredRotation, Runner.DeltaTime * aimTurnSpeed);
     }
 
-    bool TryFindAutoAimTarget(out Vector3 position)
+    PlayerHealth FindClosestAimTarget(Vector3 forward)
     {
-        position = Vector3.zero;
-
-        float bestScore = float.MaxValue;
-        Vector3 forward = GetFlatForward();
-
+        PlayerHealth closest = null;
+        float closestDistance = float.MaxValue;
         foreach (PlayerHealth other in PlayerHealth.All)
         {
-            if(other == null || other.IsEliminated || other.Object == Object)
+            if (other == null || other.Object == null || !other.Object.IsValid || other.IsEliminated || other.Object == Object)
                 continue;
-
             Vector3 toOther = other.transform.position - transform.position;
             toOther.y = 0f;
-
             float distance = toOther.magnitude;
-
-            if(distance < 0.5f || distance > autoAimRange)
+            if (distance < 0.5f || distance > autoAimRange || distance >= closestDistance || Vector3.Angle(forward, toOther) > autoAimAngle)
                 continue;
-
-            float angle = Vector3.Angle(forward, toOther);
-
-            if(angle > autoAimAngle)
-                continue;
-
-            //Prefer targets that are straight ahead, then closer ones
-            float score = angle / autoAimAngle + distance / autoAimRange * 0.5f;
-
-            if(score < bestScore)
-            {
-                bestScore = score;
-                position = other.transform.position;
-            }
+            closest = other;
+            closestDistance = distance;
         }
-
-        return bestScore < float.MaxValue;
+        return closest;
     }
 
     Vector3 GetThrowVelocity(float charge)
@@ -719,15 +875,18 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
 
     public override void Spawned()
     {
-        if(Object.HasInputAuthority)
+        if(!IsBot && Object.HasInputAuthority)
         {
             Local = this;
 
             cinemachineVirtualCamera = FindObjectOfType<CinemachineVirtualCamera>();
             cinemachineBrain = FindObjectOfType<CinemachineBrain>();
 
-            cinemachineVirtualCamera.m_Follow = transform;
-            cinemachineVirtualCamera.m_LookAt = transform;
+            if (cinemachineVirtualCamera != null)
+            {
+                cinemachineVirtualCamera.m_Follow = transform;
+                cinemachineVirtualCamera.m_LookAt = transform;
+            }
 
             //Shows the throw line and power bar to the local player
             gameObject.AddComponent<ThrowAimUI>();
@@ -744,6 +903,11 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
         }
 
         transform.name = $"P_{Object.Id}";
+    }
+
+    public override void Despawned(NetworkRunner runner, bool hasState)
+    {
+        if (Local == this) Local = null;
     }
 
     public void PlayerLeft(PlayerRef player)

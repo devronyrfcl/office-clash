@@ -1,6 +1,11 @@
 using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using Fusion;
 using Fusion.Sockets;
+using Fusion.Photon.Realtime;
+using PlayFab;
+using PlayFab.ClientModels;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -11,79 +16,210 @@ public class MainMenuController : MonoBehaviour
     [SerializeField] NetworkRunner runnerPrefab;
     [SerializeField] Button quickMatchButton;
     [SerializeField] TMP_Text statusText;
+    [SerializeField] GameObject matchLoadingPopup;
+    [SerializeField] GameObject waitingPopup;
+    [SerializeField] TMP_Text waitingText;
     [SerializeField] string officeScenePath = "Assets/Scenes/Office.unity";
     [SerializeField] int maxPlayers = 10;
+    [SerializeField] float matchmakingWaitSeconds = 20f;
+    [Tooltip("Enable after configuring PlayFab custom authentication in Photon and the PlayFab Photon add-on.")]
+    [SerializeField] bool usePlayFabPhotonAuthentication;
+    [Tooltip("Enable only after deploying and validating the custom-room CloudScript handlers.")]
+    [SerializeField] bool customMatchesEnabled;
+    float joinedAt;
+    NetworkRunner runner;
+    bool connecting, joined, startingMatch;
+    bool customRoom;
+    int attempt;
 
-    bool connecting;
-
-    void Awake()
-    {
-        quickMatchButton.onClick.AddListener(QuickMatch);
-    }
-
-    void OnDestroy()
-    {
-        if (quickMatchButton != null)
-            quickMatchButton.onClick.RemoveListener(QuickMatch);
-    }
+    void Awake() { quickMatchButton.onClick.AddListener(QuickMatch); if (waitingPopup != null) waitingPopup.SetActive(false); }
+    void OnDestroy() { if (quickMatchButton != null) quickMatchButton.onClick.RemoveListener(QuickMatch); }
 
     public async void QuickMatch()
     {
-        if (connecting)
-            return;
-
+        if (connecting) return;
         int sceneIndex = SceneUtility.GetBuildIndexByScenePath(officeScenePath);
-        if (runnerPrefab == null || sceneIndex < 0)
-        {
-            statusText.text = "Unable to start a match. Check the game setup.";
-            Debug.LogError("Quick Match requires a runner prefab and the Office scene in Build Settings.");
-            return;
-        }
-
-        connecting = true;
+        if (runnerPrefab == null || sceneIndex < 0 || waitingPopup == null || matchLoadingPopup == null)
+        { ShowConnectionError("Unable to start a match. Check the game setup."); return; }
+        int thisAttempt = ++attempt;
+        connecting = true; joined = false; startingMatch = false;
         quickMatchButton.interactable = false;
-        statusText.text = "CONNECTING...";
-        NetworkRunner runner = null;
-
+        waitingPopup.SetActive(true); waitingPopup.transform.SetAsLastSibling();
+        if (waitingText != null) waitingText.text = "CONNECTING...";
+        NetworkRunner created = null;
         try
         {
-            runner = Instantiate(runnerPrefab);
-            runner.name = "Network Runner";
-            DontDestroyOnLoad(runner.gameObject);
-            runner.ProvideInput = true;
-            var sceneManager = runner.GetComponent<NetworkSceneManagerDefault>();
-            if (sceneManager == null)
-                sceneManager = runner.gameObject.AddComponent<NetworkSceneManagerDefault>();
-
-            var result = await runner.StartGame(new StartGameArgs
+            var auth = usePlayFabPhotonAuthentication ? await PlayFabPhotonAuthentication.RequestAsync() : null;
+            if (this == null || thisAttempt != attempt) return;
+            created = Instantiate(runnerPrefab);
+            runner = created;
+            created.name = "Network Runner";
+            DontDestroyOnLoad(created.gameObject);
+            created.ProvideInput = true;
+            if (created.GetComponent<MatchReturnToMenu>() == null) created.gameObject.AddComponent<MatchReturnToMenu>();
+            var spawner = created.GetComponent<Spawner>();
+            if (spawner == null) throw new InvalidOperationException("Runner prefab is missing its Spawner.");
+            spawner.WaitForOfficeBeforeSpawning();
+            var existing = created.GetComponent<NetworkSceneManagerDefault>();
+            if (existing != null) throw new InvalidOperationException("Runner prefab already has a scene manager.");
+            var sceneManager = created.gameObject.AddComponent<MatchSceneManager>();
+            sceneManager.Configure(matchLoadingPopup, sceneIndex);
+            var result = await created.StartGame(new StartGameArgs
             {
-                GameMode = GameMode.AutoHostOrClient,
-                Address = NetAddress.Any(),
-                SessionName = null,
-                PlayerCount = maxPlayers,
-                CustomLobbyName = "OurLobbyID",
-                Scene = SceneRef.FromIndex(sceneIndex),
-                SceneManager = sceneManager
+                GameMode = GameMode.AutoHostOrClient, Address = NetAddress.Any(), SessionName = null,
+                PlayerCount = maxPlayers, CustomLobbyName = "OfficeQuickMatchV2", SceneManager = sceneManager, AuthValues = auth
             });
-
-            if (result.Ok)
-                return; // Fusion loads Office and owns the runner from here.
-
+            if (this == null || thisAttempt != attempt) return;
+            if (result.Ok) { joinedAt = Time.realtimeSinceStartup; joined = true; return; }
             Debug.LogError($"Quick Match failed: {result.ShutdownReason} {result.ErrorMessage}");
         }
-        catch (Exception exception)
-        {
-            Debug.LogException(exception);
-        }
+        catch (Exception exception) { Debug.LogException(exception); }
+        if (this == null || thisAttempt != attempt) return;
+        if (created != null) Destroy(created.gameObject);
+        runner = null; connecting = false; quickMatchButton.interactable = true; waitingPopup.SetActive(false);
+        ShowConnectionError("Could not connect to a match. Please try again.");
+    }
 
-        if (runner != null)
-            Destroy(runner.gameObject);
-
-        if (this != null)
+    void Update()
+    {
+        if (!connecting || !joined || startingMatch) return;
+        if (runner == null || !runner.IsRunning)
         {
-            connecting = false;
-            quickMatchButton.interactable = true;
-            statusText.text = "COULD NOT CONNECT. PLEASE TRY AGAIN.";
+            runner = null; connecting = false; joined = false; quickMatchButton.interactable = true;
+            if (waitingPopup != null) waitingPopup.SetActive(false);
+            ShowConnectionError("Disconnected while finding a match. Please try again.");
+            return;
         }
+        if (customRoom) return;
+        int count = 0; foreach (var player in runner.ActivePlayers) count++;
+        float secondsLeft = Mathf.Max(0f, matchmakingWaitSeconds - (Time.realtimeSinceStartup - joinedAt));
+        if (waitingText != null)
+            waitingText.text = "WAITING FOR PLAYERS\n" + count + " / " + maxPlayers +
+                "\nEST. START: " + Mathf.CeilToInt(secondsLeft) + "s";
+        if (runner.IsSceneAuthority && (count >= maxPlayers || secondsLeft <= 0f))
+        {
+            startingMatch = true;
+            var spawner = runner.GetComponent<Spawner>();
+            if (spawner != null) spawner.FillWithBotsOnOfficeLoad(maxPlayers);
+            runner.SessionInfo.IsOpen = false;
+            runner.LoadScene(SceneRef.FromIndex(SceneUtility.GetBuildIndexByScenePath(officeScenePath)), LoadSceneMode.Single);
+        }
+    }
+
+    [Serializable] class FeeRequest { public string operationId; }
+    [Serializable] class FeeResponse { public bool ok, uncertain; public string message; }
+
+    public bool InCustomRoom => customRoom && joined && runner != null && runner.IsRunning;
+    public bool CustomMatchesAvailable => customMatchesEnabled;
+    public bool IsCustomHost => InCustomRoom && runner.IsServer;
+    public NetworkRunner CustomRunner => InCustomRoom ? runner : null;
+
+    public async Task<string> CreateCustomRoom(int minutes, bool bots)
+    {
+        if (!customMatchesEnabled) return "Custom matches are not available yet.";
+        if (minutes != 3 && minutes != 5 && minutes != 10) return "Invalid match time.";
+        string playerId = PlayFabSettings.staticPlayer.PlayFabId;
+        string pendingKey = "CustomRoomPendingFee_" + playerId;
+        if (string.IsNullOrEmpty(playerId)) return "Please sign in first.";
+        if (PlayerPrefs.HasKey(pendingKey)) return "A previous room payment could not be confirmed. Check your balance and contact support before creating another room.";
+        string room = "OC-" + Guid.NewGuid().ToString("N");
+        string error = await ConnectCustomRoom(room, null, true, minutes, bots);
+        if (error != null) return error;
+        try
+        {
+            // Persist before sending: a closed app or lost response must not trigger a new debit.
+            PlayerPrefs.SetString(pendingKey, room.Substring(3)); PlayerPrefs.Save();
+            var completion = new TaskCompletionSource<ExecuteCloudScriptResult>();
+            PlayFabClientAPI.ExecuteCloudScript(new ExecuteCloudScriptRequest { FunctionName = "payCustomRoomFee", FunctionParameter = new FeeRequest { operationId = room.Substring(3) } },
+                response => completion.TrySetResult(response), failure => completion.TrySetException(new Exception("Could not confirm the Gold charge. Check your balance before trying again.")));
+            var response = await completion.Task;
+            var fee = response.Error == null ? JsonUtility.FromJson<FeeResponse>(response.FunctionResult as string) : null;
+            if (fee == null || !fee.ok) { if (fee != null && !fee.uncertain) { PlayerPrefs.DeleteKey(pendingKey); PlayerPrefs.Save(); } string message = fee != null ? fee.message : "Could not confirm the room payment. Check your balance and contact support before retrying."; await LeaveCustomRoom(); return message; }
+            if (!InCustomRoom || !runner.IsServer) { await LeaveCustomRoom(); return "Room disconnected after payment. Check your balance and contact support before retrying."; }
+            runner.SessionInfo.IsOpen = true;
+            PlayerPrefs.DeleteKey(pendingKey); PlayerPrefs.Save();
+            return null;
+        }
+        catch (Exception) { await LeaveCustomRoom(); return "Could not confirm the Gold charge. Check your balance before trying again."; }
+    }
+
+    public Task<string> JoinCustomRoom(string room, string region) => customMatchesEnabled ? ConnectCustomRoom(room, region, false, 0, false) : Task.FromResult("Custom matches are not available yet.");
+
+    async Task<string> ConnectCustomRoom(string room, string region, bool host, int minutes, bool bots)
+    {
+        if (connecting) return "Leave your current match first.";
+        int sceneIndex = SceneUtility.GetBuildIndexByScenePath(officeScenePath);
+        if (runnerPrefab == null || sceneIndex < 0 || matchLoadingPopup == null) return "Match setup is unavailable.";
+        int thisAttempt = ++attempt;
+        connecting = true; customRoom = true; joined = false; startingMatch = false;
+        if (quickMatchButton != null) quickMatchButton.interactable = false;
+        NetworkRunner created = null;
+        try
+        {
+            var auth = await PlayFabPhotonAuthentication.RequestAsync();
+            if (this == null || thisAttempt != attempt) return "Connection cancelled.";
+            created = Instantiate(runnerPrefab); runner = created; created.name = "Custom Room Runner";
+            DontDestroyOnLoad(created.gameObject); created.ProvideInput = true;
+            var stats = FindObjectOfType<LobbyPlayerStats>(); var picker = FindObjectOfType<ProfileAvatarPicker>();
+            var roster = created.gameObject.AddComponent<CustomRoomRoster>();
+            roster.Configure(stats != null ? stats.PlayerName : "Player", picker != null && picker.CurrentAvatar != null ? picker.CurrentAvatar.name : "");
+            if (created.GetComponent<MatchReturnToMenu>() == null) created.gameObject.AddComponent<MatchReturnToMenu>();
+            var spawner = created.GetComponent<Spawner>();
+            if (spawner == null) throw new InvalidOperationException("Missing match spawner.");
+            spawner.WaitForOfficeBeforeSpawning();
+            if (created.GetComponent<NetworkSceneManagerDefault>() != null) throw new InvalidOperationException("Duplicate scene manager.");
+            var sceneManager = created.gameObject.AddComponent<MatchSceneManager>(); sceneManager.Configure(matchLoadingPopup, sceneIndex);
+            var appSettings = PhotonAppSettings.Global.AppSettings.GetCopy();
+            if (!string.IsNullOrWhiteSpace(region)) appSettings.FixedRegion = region;
+            var result = await created.StartGame(new StartGameArgs {
+                GameMode = host ? GameMode.Host : GameMode.Client, SessionName = room, Address = NetAddress.Any(),
+                PlayerCount = maxPlayers, CustomLobbyName = "OfficeCustomRooms", IsVisible = false, IsOpen = host ? false : (bool?)null,
+                EnableClientSessionCreation = false, AuthValues = auth, SceneManager = sceneManager, CustomPhotonAppSettings = appSettings, ConnectionToken = roster.ConnectionToken(),
+                SessionProperties = host ? new Dictionary<string, SessionProperty> { { "match_minutes", minutes }, { "match_bots", bots } } : null
+            });
+            if (this == null || thisAttempt != attempt) return "Connection cancelled.";
+            if (result.Ok) { joined = true; joinedAt = Time.realtimeSinceStartup; return null; }
+        }
+        catch (Exception ex) { Debug.LogWarning("Custom room connection failed: " + ex.Message); }
+        if (created != null) Destroy(created.gameObject);
+        if (thisAttempt == attempt) { runner = null; connecting = joined = customRoom = false; if (quickMatchButton != null) quickMatchButton.interactable = true; }
+        return "Could not connect to the room. It may be closed, full, or unavailable in that region.";
+    }
+
+    public bool StartCustomMatch()
+    {
+        if (!IsCustomHost || startingMatch) return false;
+        int count = 0; foreach (var player in runner.ActivePlayers) count++;
+        bool bots = runner.SessionInfo.Properties.TryGetValue("match_bots", out var setting) && (bool)setting;
+        if (count < 2 && !bots) return false;
+        startingMatch = true;
+        if (bots) runner.GetComponent<Spawner>().FillWithBotsOnOfficeLoad(maxPlayers);
+        runner.SessionInfo.IsOpen = false;
+        runner.LoadScene(SceneRef.FromIndex(SceneUtility.GetBuildIndexByScenePath(officeScenePath)), LoadSceneMode.Single);
+        return true;
+    }
+
+    public async Task LeaveCustomRoom()
+    {
+        ++attempt; customRoom = connecting = joined = startingMatch = false;
+        if (quickMatchButton != null) quickMatchButton.interactable = true;
+        var old = runner; runner = null;
+        if (old != null) { try { if (old.IsRunning) await old.Shutdown(); } catch (Exception e) { Debug.LogWarning(e.Message); } if (old != null) Destroy(old.gameObject); }
+    }
+
+    public async void CancelMatchmaking()
+    {
+        if (!connecting || startingMatch) return;
+        ++attempt; connecting = false; joined = false;
+        quickMatchButton.interactable = true; statusText.text = "BATTLE";
+        if (waitingPopup != null) waitingPopup.SetActive(false);
+        var old = runner; runner = null;
+        if (old != null) { try { await old.Shutdown(); } catch (Exception e) { Debug.LogException(e); } if (old != null) Destroy(old.gameObject); }
+    }
+    void ShowConnectionError(string message)
+    {
+        if (statusText != null) statusText.text = "BATTLE";
+        var lobby = FindObjectOfType<Lobby>();
+        if (lobby != null) lobby.ShowMatchError(message); else Debug.LogWarning(message);
     }
 }

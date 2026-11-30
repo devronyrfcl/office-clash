@@ -21,6 +21,7 @@ public class ThrowableItem : NetworkBehaviour
 
     //Who threw it last, so hits and eliminations can be credited. Default means nobody
     [Networked] public PlayerRef LastThrower { get; set; }
+    [Networked] public NetworkId LastThrowerObject { get; set; }
 
     [Networked] public float ThrowCharge { get; set; }
 
@@ -30,7 +31,7 @@ public class ThrowableItem : NetworkBehaviour
     [Networked] TickTimer damageTimer { get; set; }
 
     //Only meaningful on the host, which is the only one that applies damage
-    public bool IsDangerous => HasStateAuthority && LastThrower != PlayerRef.None && !damageTimer.ExpiredOrNotRunning(Runner);
+    public bool IsDangerous => HasStateAuthority && (LastThrower != PlayerRef.None || LastThrowerObject.IsValid) && !damageTimer.ExpiredOrNotRunning(Runner);
 
     //One throw hurts one player once
     public void ConsumeHit()
@@ -50,6 +51,9 @@ public class ThrowableItem : NetworkBehaviour
     Collider[] colliders;
     Renderer[] renderers;
     bool appliedPocketed = false;
+    PhysicsMaterial pushMaterial;
+    public bool IsPushOnly => itemData != null && itemData.IsPushOnly;
+    public float MotionSpeed => body != null ? body.linearVelocity.magnitude : 0f;
 
     public override void Spawned()
     {
@@ -64,6 +68,18 @@ public class ThrowableItem : NetworkBehaviour
             body.sleepThreshold = sleepThreshold;
 
         SetPocketedVisuals(IsPocketed);
+        if (IsPushOnly)
+        {
+            bool wheeled = itemData.pushStyle == PushStyle.Wheeled;
+            pushMaterial = new PhysicsMaterial(wheeled ? "Chair wheels" : "Plant pot")
+            {
+                dynamicFriction = wheeled ? 0.02f : 0.85f,
+                staticFriction = wheeled ? 0.02f : 0.9f,
+                frictionCombine = wheeled ? PhysicsMaterialCombine.Minimum : PhysicsMaterialCombine.Maximum,
+                bounciness = 0f
+            };
+            foreach (Collider c in colliders) if (c != null && !c.isTrigger) c.material = pushMaterial;
+        }
     }
 
     public override void FixedUpdateNetwork()
@@ -138,14 +154,35 @@ public class ThrowableItem : NetworkBehaviour
     public override void Despawned(NetworkRunner runner, bool hasState)
     {
         activeItems.Remove(this);
+        if (pushMaterial != null) Destroy(pushMaterial);
     }
 
-    public void OnThrown(PlayerRef thrower, float charge)
+    // Record a genuine push, not a stationary player being struck by the prop.
+    void OnCollisionStay(Collision collision) { RecordPush(collision); }
+    void OnCollisionEnter(Collision collision) { RecordPush(collision); }
+    void RecordPush(Collision collision)
+    {
+        if (!IsPushOnly || itemData.pushStyle != PushStyle.Wheeled || Object == null || !Object.IsValid || !HasStateAuthority || body == null || IsPocketed) return;
+        NetworkPlayer pusher = collision.collider.GetComponentInParent<NetworkPlayer>();
+        Rigidbody pusherBody = collision.rigidbody;
+        if (pusher == null || pusher.Object == null || !pusher.Object.IsValid || pusherBody == null) return;
+        Vector3 towardItem = body.worldCenterOfMass - pusherBody.worldCenterOfMass;
+        towardItem.y = 0f;
+        if (towardItem.sqrMagnitude < 0.001f) return;
+        towardItem.Normalize();
+        float playerApproach = Vector3.Dot(pusherBody.linearVelocity, towardItem);
+        float propAwaySpeed = Vector3.Dot(body.linearVelocity, towardItem);
+        if (playerApproach < 0.7f || playerApproach - propAwaySpeed < 0.3f || propAwaySpeed < -0.4f) return;
+        OnThrown(pusher.Object.InputAuthority, 0f, pusher.Object.Id);
+    }
+
+    public void OnThrown(PlayerRef thrower, float charge, NetworkId throwerObject = default)
     {
         if (!HasStateAuthority)
             return;
 
         LastThrower = thrower;
+        LastThrowerObject = throwerObject;
         ThrowCharge = charge;
         damageTimer = TickTimer.CreateFromSeconds(Runner, damageWindow);
     }
@@ -156,6 +193,7 @@ public class ThrowableItem : NetworkBehaviour
             return;
 
         LastThrower = PlayerRef.None;
+        LastThrowerObject = default;
         ThrowCharge = 0f;
         damageTimer = TickTimer.None;
     }
