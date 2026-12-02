@@ -38,6 +38,7 @@ public class MainMenuController : MonoBehaviour
     public async void QuickMatch()
     {
         if (connecting) return;
+        if (!CharacterSelection.Ready) { CharacterSelection.Refresh(); ShowConnectionError("Loading your characters. Please try again in a moment."); return; }
         int sceneIndex = SceneUtility.GetBuildIndexByScenePath(officeScenePath);
         if (runnerPrefab == null || sceneIndex < 0 || waitingPopup == null || matchLoadingPopup == null)
         { ShowConnectionError("Unable to start a match. Check the game setup."); return; }
@@ -67,7 +68,7 @@ public class MainMenuController : MonoBehaviour
             var result = await created.StartGame(new StartGameArgs
             {
                 GameMode = GameMode.AutoHostOrClient, Address = NetAddress.Any(), SessionName = null,
-                PlayerCount = maxPlayers, CustomLobbyName = "OfficeQuickMatchV2", SceneManager = sceneManager, AuthValues = auth
+                PlayerCount = maxPlayers, CustomLobbyName = "OfficeQuickMatchV2", SceneManager = sceneManager, AuthValues = auth, ConnectionToken = CharacterSelection.CreateToken()
             });
             if (this == null || thisAttempt != attempt) return;
             if (result.Ok) { joinedAt = Time.realtimeSinceStartup; joined = true; return; }

@@ -9,6 +9,7 @@ public class Spawner : SimulationBehaviour, INetworkRunnerCallbacks
 {
     
     [SerializeField] NetworkPlayer networkPlayerPrefab;
+    [SerializeField] NetworkPlayer[] characterPrefabs;
 
     [SerializeField] float fallbackSpawnRadius = 3f;
     bool waitForOffice;
@@ -73,7 +74,9 @@ public class Spawner : SimulationBehaviour, INetworkRunnerCallbacks
     {
         if (!spawnedPlayers.Add(player)) return;
         GetSpawnPose(player, out Vector3 position, out Quaternion rotation);
-        runner.Spawn(networkPlayerPrefab, position, rotation, player);
+        int index = player == runner.LocalPlayer ? CharacterSelection.Selected : CharacterSelection.FromToken(runner.GetPlayerConnectionToken(player));
+        var prefab = characterPrefabs != null && index < characterPrefabs.Length && characterPrefabs[index] != null ? characterPrefabs[index] : networkPlayerPrefab;
+        runner.Spawn(prefab, position, rotation, player);
     }
 
     //Each player gets their own spawn point, without any the players are spread in a circle

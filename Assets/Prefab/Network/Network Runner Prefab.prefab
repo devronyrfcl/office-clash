@@ -60,6 +60,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Spawner
   networkPlayerPrefab: {fileID: 6950750546891881754, guid: 03467a14df3c44e429b91ab9b07a22e8,
     type: 3}
+  characterPrefabs:
+  - {fileID: 6950750546891881754, guid: 03467a14df3c44e429b91ab9b07a22e8, type: 3}
+  - {fileID: 6385455545984934998, guid: a1e3c54dda9c04d578fcc07b09d22966, type: 3}
+  - {fileID: 266614595972096478, guid: 6e446e26c6eb84e2baa454f66d692fcb, type: 3}
+  - {fileID: 5257127155922808204, guid: 039b3e79fa632474fb3627441e74efc0, type: 3}
+  - {fileID: 6214320573580104406, guid: abe6876ce4317406697428075c11b01f, type: 3}
+  - {fileID: 2005567465377753357, guid: 0cd8024c21356429ea4a5ea5333579f5, type: 3}
+  fallbackSpawnRadius: 3
 --- !u!114 &6217481737771394171
 MonoBehaviour:
   m_ObjectHideFlags: 0

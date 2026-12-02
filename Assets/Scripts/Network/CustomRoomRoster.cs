@@ -8,7 +8,7 @@ using UnityEngine;
 // Roster data is cosmetic; it never authorizes players, fees, or rewards.
 public class CustomRoomRoster : MonoBehaviour
 {
-    [Serializable] public class Entry { public int player; public string name, avatar; }
+    [Serializable] public class Entry { public int player, character; public string name, avatar; }
     [Serializable] class ListData { public Entry[] players; }
     static readonly ReliableKey RosterKey = ReliableKey.FromInts(79, 67, 82, 1);
     readonly Dictionary<int, Entry> entries = new Dictionary<int, Entry>();
@@ -16,7 +16,7 @@ public class CustomRoomRoster : MonoBehaviour
     public Entry[] Players { get; private set; } = Array.Empty<Entry>();
 
     public void Configure(string name, string avatar) { localName = Safe(name, 25); localAvatar = Safe(avatar, 80); }
-    public byte[] ConnectionToken() => Encoding.UTF8.GetBytes(JsonUtility.ToJson(new Entry { name = localName, avatar = localAvatar }));
+    public byte[] ConnectionToken() => Encoding.UTF8.GetBytes(JsonUtility.ToJson(new Entry { name = localName, avatar = localAvatar, character = CharacterSelection.Selected }));
     static string Safe(string value, int max) { value = (value ?? "").Trim(); return value.Length > max ? value.Substring(0, max) : value; }
 
     public void PlayerJoined(NetworkRunner runner, PlayerRef player)

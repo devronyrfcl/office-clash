@@ -323,6 +323,7 @@ public class Lobby : MonoBehaviour
     void AuthenticationSucceeded()
     {
         if (this == null) return;
+        CharacterSelection.Refresh();
         signupPassword.text = "";
         loginPassword.text = "";
         signupPanel.SetActive(false);

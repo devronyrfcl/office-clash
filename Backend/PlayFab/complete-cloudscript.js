@@ -16,6 +16,50 @@ function playerDisplayName() {
     return result.PlayerProfile && result.PlayerProfile.DisplayName || "Unknown Player";
 }
 
+// Character ownership lives in the legacy inventory; the catalog controls prices.
+// The per-player/item lock prevents simultaneous duplicate debits. If the
+// purchase response is uncertain, retain the lock and reconcile via inventory.
+var CHARACTER_CATALOG = "Characters";
+var CHARACTER_ITEMS = { Barbarian: true, Mage: true, Ranger: true, Rogue: true, Rogue_Hooded: true };
+handlers.purchaseCharacter = function (args) {
+    var item = args && args.itemId;
+    var ticket = args && args.sessionTicket;
+    if (!currentPlayerId || !ticket || !item || !Object.prototype.hasOwnProperty.call(CHARACTER_ITEMS, item)) return JSON.stringify({ ok: false, message: "Invalid character purchase." });
+    var auth;
+    try { auth = server.AuthenticateSessionTicket({ SessionTicket: ticket }); }
+    catch (e) { return JSON.stringify({ ok: false, message: "Please sign in again." }); }
+    if (!auth || auth.IsSessionTicketExpired || !auth.UserInfo || auth.UserInfo.PlayFabId !== currentPlayerId)
+        return JSON.stringify({ ok: false, message: "Please sign in again." });
+    var inventory = server.GetUserInventory({ PlayFabId: currentPlayerId });
+    var items = inventory.Inventory || [];
+    for (var i = 0; i < items.length; i++) if (items[i].ItemId === item && items[i].CatalogVersion === CHARACTER_CATALOG)
+        return JSON.stringify({ ok: true, alreadyOwned: true });
+    var catalog = server.GetCatalogItems({ CatalogVersion: CHARACTER_CATALOG }).Catalog || [];
+    var price = null;
+    for (var c = 0; c < catalog.length; c++) if (catalog[c].ItemId === item && catalog[c].VirtualCurrencyPrices) price = catalog[c].VirtualCurrencyPrices.GD;
+    if (typeof price !== "number" || price <= 0 || Math.floor(price) !== price) return JSON.stringify({ ok: false, message: "Character price is unavailable." });
+    if (!inventory.VirtualCurrency || typeof inventory.VirtualCurrency.GD !== "number") return JSON.stringify({ ok: false, message: "Gold is unavailable." });
+    if (inventory.VirtualCurrency.GD < price) return JSON.stringify({ ok: false, message: "Not enough Gold." });
+    var lock = "character_" + currentPlayerId + "_" + item;
+    try { server.CreateSharedGroup({ SharedGroupId: lock }); }
+    catch (e) { return JSON.stringify({ ok: false, uncertain: true, message: "This purchase is being checked. Please refresh your character list or contact support." }); }
+    var response;
+    try {
+        var raw = http.request("https://" + script.titleId + ".playfabapi.com/Client/PurchaseItem", "post",
+            JSON.stringify({ CatalogVersion: CHARACTER_CATALOG, ItemId: item, VirtualCurrency: "GD", Price: price }),
+            "application/json", { "X-Authorization": ticket }, false);
+        response = JSON.parse(raw);
+    } catch (e) { return JSON.stringify({ ok: false, uncertain: true, message: "Could not confirm the purchase. Refresh your character list before trying again." }); }
+    if (response && response.code === 200 && response.data && response.data.Items && response.data.Items.length)
+        return JSON.stringify({ ok: true });
+    // A definite client error means no purchase was made; release for retry.
+    if (response && response.code >= 400 && response.code < 500) {
+        try { server.DeleteSharedGroup({ SharedGroupId: lock }); } catch (e) { return JSON.stringify({ ok: false, uncertain: true, message: "Purchase could not be completed. Please contact support." }); }
+        return JSON.stringify({ ok: false, message: response.error === "InsufficientFunds" ? "Not enough Gold." : "Purchase could not be completed. Please try again." });
+    }
+    return JSON.stringify({ ok: false, uncertain: true, message: "Could not confirm the purchase. Refresh your character list or contact support." });
+};
+
 // Each invitation has a separate internal-data key so simultaneous senders do
 // not overwrite one another. Only the recipient can list or dismiss it.
 var MATCH_INVITE_PREFIX = "MatchInvite_";
