@@ -1,5 +1,7 @@
 fileFormatVersion: 2
 guid: 18092e826af3e554990dd5aefa7de7ab
+labels:
+- FusionPrefab
 PrefabImporter:
   externalObjects: {}
   userData: 
