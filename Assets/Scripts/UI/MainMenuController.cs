@@ -24,6 +24,8 @@ public class MainMenuController : MonoBehaviour
     [SerializeField] float matchmakingWaitSeconds = 20f;
     [Tooltip("Enable after configuring PlayFab custom authentication in Photon and the PlayFab Photon add-on.")]
     [SerializeField] bool usePlayFabPhotonAuthentication;
+    [Tooltip("Join only dedicated servers; never create a player-hosted room.")]
+    [SerializeField] bool useDedicatedServer;
     [Tooltip("Enable only after deploying and validating the custom-room CloudScript handlers.")]
     [SerializeField] bool customMatchesEnabled;
     float joinedAt;
@@ -34,6 +36,27 @@ public class MainMenuController : MonoBehaviour
 
     void Awake() { quickMatchButton.onClick.AddListener(QuickMatch); if (waitingPopup != null) waitingPopup.SetActive(false); }
     void OnDestroy() { if (quickMatchButton != null) quickMatchButton.onClick.RemoveListener(QuickMatch); }
+
+
+    [Serializable] class MatchEnergyStatus { public int energy; public int energyMax; }
+
+    async Task<string> CheckMatchEnergy()
+    {
+        if (!PlayFabClientAPI.IsClientLoggedIn()) return "Please sign in before playing.";
+        var completion = new TaskCompletionSource<ExecuteCloudScriptResult>();
+        PlayFabClientAPI.ExecuteCloudScript(new ExecuteCloudScriptRequest { FunctionName = "getProgression" },
+            result => completion.TrySetResult(result),
+            error => completion.TrySetResult(null));
+        var result = await completion.Task;
+        if (result == null || result.Error != null) return "Could not check Energy. Please try again.";
+        try
+        {
+            var data = JsonUtility.FromJson<MatchEnergyStatus>(result.FunctionResult as string);
+            if (data == null || data.energyMax <= 0) return "Could not check Energy. Please try again.";
+            return data.energy < 1 ? "You need at least 1 Energy to play a match." : null;
+        }
+        catch (Exception) { return "Could not check Energy. Please try again."; }
+    }
 
     public async void QuickMatch()
     {
@@ -48,9 +71,13 @@ public class MainMenuController : MonoBehaviour
         waitingPopup.SetActive(true); waitingPopup.transform.SetAsLastSibling();
         if (waitingText != null) waitingText.text = "CONNECTING...";
         NetworkRunner created = null;
+        string connectionError = "Could not connect to a match. Please try again.";
         try
         {
-            var auth = usePlayFabPhotonAuthentication ? await PlayFabPhotonAuthentication.RequestAsync() : null;
+            var energyError = await CheckMatchEnergy();
+            if (this == null || thisAttempt != attempt) return;
+            if (energyError != null) { connectionError = energyError; throw new InvalidOperationException(energyError); }
+            var auth = (usePlayFabPhotonAuthentication || useDedicatedServer) ? await PlayFabPhotonAuthentication.RequestAsync() : null;
             if (this == null || thisAttempt != attempt) return;
             created = Instantiate(runnerPrefab);
             runner = created;
@@ -67,8 +94,9 @@ public class MainMenuController : MonoBehaviour
             sceneManager.Configure(matchLoadingPopup, sceneIndex);
             var result = await created.StartGame(new StartGameArgs
             {
-                GameMode = GameMode.AutoHostOrClient, Address = NetAddress.Any(), SessionName = null,
-                PlayerCount = maxPlayers, CustomLobbyName = "OfficeQuickMatchV2", SceneManager = sceneManager, AuthValues = auth, ConnectionToken = CharacterSelection.CreateToken()
+                GameMode = useDedicatedServer ? GameMode.Client : GameMode.AutoHostOrClient, Address = NetAddress.Any(), SessionName = null,
+                PlayerCount = maxPlayers, CustomLobbyName = "OfficeQuickMatchV2", SceneManager = sceneManager, AuthValues = auth, ConnectionToken = CharacterSelection.CreateToken(),
+                EnableClientSessionCreation = useDedicatedServer ? false : (bool?)null
             });
             if (this == null || thisAttempt != attempt) return;
             if (result.Ok) { joinedAt = Time.realtimeSinceStartup; joined = true; return; }
@@ -78,7 +106,7 @@ public class MainMenuController : MonoBehaviour
         if (this == null || thisAttempt != attempt) return;
         if (created != null) Destroy(created.gameObject);
         runner = null; connecting = false; quickMatchButton.interactable = true; waitingPopup.SetActive(false);
-        ShowConnectionError("Could not connect to a match. Please try again.");
+        ShowConnectionError(connectionError);
     }
 
     void Update()
@@ -157,6 +185,9 @@ public class MainMenuController : MonoBehaviour
         NetworkRunner created = null;
         try
         {
+            var energyError = await CheckMatchEnergy();
+            if (this == null || thisAttempt != attempt) return "Connection cancelled.";
+            if (energyError != null) { runner = null; connecting = joined = customRoom = false; if (quickMatchButton != null) quickMatchButton.interactable = true; return energyError; }
             var auth = await PlayFabPhotonAuthentication.RequestAsync();
             if (this == null || thisAttempt != attempt) return "Connection cancelled.";
             created = Instantiate(runnerPrefab); runner = created; created.name = "Custom Room Runner";

@@ -51,7 +51,7 @@ public class LobbyPlayerStats : MonoBehaviour
         xpBar.interactable = false;
     }
 
-    void OnEnable() { Refresh(); InvokeRepeating(nameof(RefreshProgression), 30f, 30f); }
+    void OnEnable() { Refresh(); MatchRewards.RetryPending(); InvokeRepeating(nameof(RefreshProgression), 30f, 30f); }
     void OnDisable() { CancelInvoke(nameof(RefreshProgression)); requestVersion++; progressionLoading = false; }
 
     public void Refresh()

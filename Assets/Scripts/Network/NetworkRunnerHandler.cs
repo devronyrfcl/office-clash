@@ -28,6 +28,17 @@ public class NetworkRunnerHandler : MonoBehaviour
 
     void Start()
     {
+#if UNITY_SERVER
+        if (Environment.GetEnvironmentVariable("OFFICE_CLASH_DEDICATED_SERVER") == "1")
+        {
+            if (networkRunner != null && (networkRunner.IsRunning || networkRunner.IsStarting)) return;
+            if (networkRunner == null) networkRunner = Instantiate(networkRunnerPrefab);
+            DontDestroyOnLoad(networkRunner.gameObject);
+            var dedicated = networkRunner.gameObject.AddComponent<DedicatedServerSession>();
+            dedicated.StartServer(networkRunner, maxPlayers);
+            return;
+        }
+#endif
         // A runner started from MainMenu persists while Fusion loads this scene.
         if (networkRunner != null && (networkRunner.IsRunning || networkRunner.IsStarting))
             return;

@@ -137,6 +137,14 @@ public class Spawner : SimulationBehaviour, INetworkRunnerCallbacks
         }
     }
 
+#if UNITY_SERVER
+    public void SpawnDedicatedBots(int count)
+    {
+        var runner = GetComponent<NetworkRunner>();
+        if (runner != null && runner.IsServer) SpawnBots(runner, count);
+    }
+#endif
+
     void SpawnBots(NetworkRunner runner, int count)
     {
         for (int i = 0; i < count; i++)

@@ -11,6 +11,8 @@ public class PlayerInventory : NetworkBehaviour
     [Networked, Capacity(HandCount)] NetworkArray<NetworkId> handItems { get; }
     [Networked, Capacity(PocketCount)] NetworkArray<NetworkId> pocketItems { get; }
 
+    [Networked] public NetworkId GrabPreviewId { get; set; }
+
     NetworkPlayer networkPlayer;
 
     //Host only, the hand that picked something up last is the one that drops first
@@ -111,12 +113,12 @@ public class PlayerInventory : NetworkBehaviour
         return -1;
     }
 
-    GrabResult TryGrab()
+    void FindBestGrab(out int bestHand, out Rigidbody bestBody)
     {
         //The hand that is closest to an object
-        int bestHand = -1;
+        bestHand = -1;
         float bestDistance = float.MaxValue;
-        Rigidbody bestBody = null;
+        bestBody = null;
 
         for (int i = 0; i < HandCount; i++)
         {
@@ -129,6 +131,26 @@ public class PlayerInventory : NetworkBehaviour
                 bestBody = body;
             }
         }
+
+    }
+
+    public void UpdateGrabPreview(bool enabled)
+    {
+        if (!HasStateAuthority) return;
+        if (!enabled) { GrabPreviewId = default; return; }
+        FindBestGrab(out int hand, out Rigidbody body);
+        if (body == null) { GrabPreviewId = default; return; }
+        var obj = body.GetComponentInParent<NetworkObject>();
+        var item = obj != null ? obj.GetComponent<ThrowableItem>() : null;
+        if (item == null || item.Data == null || item.IsPocketed) { GrabPreviewId = default; return; }
+        int other = 1 - hand;
+        bool canCarry = item.Data.HandsRequired == 2 ? IsHandFree(hand) && IsHandFree(other) : IsHandFree(hand) || IsHandFree(other) || (item.Data.CanGoInPocket && FindFreePocket() >= 0);
+        GrabPreviewId = canCarry ? obj.Id : default;
+    }
+
+    GrabResult TryGrab()
+    {
+        FindBestGrab(out int bestHand, out Rigidbody bestBody);
 
         if (bestBody == null)
             return GrabResult.NothingInReach;

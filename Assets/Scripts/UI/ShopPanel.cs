@@ -48,6 +48,8 @@ public class ShopPanel : MonoBehaviour
         if (energy != null) energy.gameObject.SetActive(true);
         scroll.gameObject.SetActive(false);
         if (focus != null) focus.gameObject.SetActive(false);
+        var energyShop = GetComponent<EnergyShop>();
+        if (energyShop != null && energyShop.enabled) energyShop.Open();
     }
     public void Close() { if (shop != null) shop.SetActive(false); if (lobby != null) lobby.SetActive(true); }
     void CopyBalance(string name)
@@ -65,6 +67,8 @@ public class ShopPanel : MonoBehaviour
         if (energy != null) energy.gameObject.SetActive(false);
         scroll.gameObject.SetActive(true);
         if (focus != null) focus.gameObject.SetActive(true);
+        var notice = shop.transform.Find("PreviewNotice");
+        if (notice != null && notice.GetComponent<TMP_Text>() != null) notice.GetComponent<TMP_Text>().text = "SHOP PREVIEW  •  PURCHASES COMING SOON";
         float overflow = Mathf.Max(0, scroll.content.rect.width - ((RectTransform)scroll.transform).rect.width);
         float left = category * overflow / Mathf.Max(1, sections.Length - 1);
         scroll.StopMovement();

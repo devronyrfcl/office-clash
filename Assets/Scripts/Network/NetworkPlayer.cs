@@ -306,6 +306,12 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
                     PushNearbyProp();
             }
 
+            if (playerInventory != null && !IsBot)
+            {
+                bool canPreview = !IsEliminated && !isKnockedDown && grabState == GrabState.None && RoundManager.CanTakeDamage;
+                if (!canPreview || Runner.Tick.Raw % 6 == 0) playerInventory.UpdateGrabPreview(canPreview);
+            }
+
             //update the joint rotation based on the animation
             for (int i = 0; i < syncPhysicsObjects.Length; i++)
             {

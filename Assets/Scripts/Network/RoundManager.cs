@@ -36,6 +36,7 @@ public class RoundManager : NetworkBehaviour
     [Networked] public int AliveCount { get; set; }
     [Networked] public int ResultCount { get; set; }
     [Networked] public int MatchDurationSeconds { get; set; }
+    [Networked] public NetworkString<_16> MatchId { get; set; }
     [Networked, Capacity(10)] NetworkArray<MatchResultEntry> results { get; }
     [Networked] TickTimer countdownTimer { get; set; }
     [Networked] int playStartTick { get; set; }
@@ -52,10 +53,15 @@ public class RoundManager : NetworkBehaviour
     public override void Spawned()
     {
         Instance = this;
+#if UNITY_SERVER && ENABLE_PLAYFABSERVER_API
+        if (HasStateAuthority && GetComponent<TrustedMatchSettlement>() == null) gameObject.AddComponent<TrustedMatchSettlement>();
+#endif
 
         if (HasStateAuthority)
         {
             State = RoundState.Waiting;
+            MatchId = System.Guid.NewGuid().ToString("N").Substring(0, 16);
+            MatchDurationSeconds = 180;
             if (Runner.SessionInfo.IsValid && Runner.SessionInfo.Properties.TryGetValue("match_minutes", out var minutes))
             {
                 int value = (int)minutes;
@@ -81,6 +87,9 @@ public class RoundManager : NetworkBehaviour
         switch (State)
         {
             case RoundState.Waiting:
+#if UNITY_SERVER
+                if (DedicatedServerSession.Enabled && !DedicatedServerSession.ReadyToStart) break;
+#endif
                 if (playerCount >= minPlayers)
                 {
                     countdownTimer = TickTimer.CreateFromSeconds(Runner, countdownSeconds);
@@ -195,6 +204,15 @@ public class RoundManager : NetworkBehaviour
                 if (player == null || player.IsEliminated) continue;
                 if (player.Health > bestHealth) { leader = player; bestHealth = player.Health; tied = false; }
                 else if (player.Health == bestHealth) tied = true;
+            }
+            foreach (var survivor in PlayerHealth.All)
+            {
+                if (survivor == null || survivor.IsEliminated) continue;
+                int placement = 1;
+                foreach (var other in PlayerHealth.All)
+                    if (other != null && !other.IsEliminated && other.Health > survivor.Health) placement++;
+                int survivorIndex = EnsureResult(survivor);
+                if (survivorIndex >= 0) { var entry = results.Get(survivorIndex); entry.Placement = placement; results.Set(survivorIndex, entry); }
             }
             if (tied) leader = null;
             Winner = leader != null ? leader.Object.InputAuthority : PlayerRef.None;

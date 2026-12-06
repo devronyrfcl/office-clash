@@ -324,6 +324,7 @@ public class Lobby : MonoBehaviour
     {
         if (this == null) return;
         CharacterSelection.Refresh();
+        MatchRewards.RetryPending();
         signupPassword.text = "";
         loginPassword.text = "";
         signupPanel.SetActive(false);

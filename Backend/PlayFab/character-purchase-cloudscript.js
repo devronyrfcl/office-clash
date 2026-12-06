@@ -328,3 +328,82 @@ handlers.getFriendProfile = function (args) {
     return JSON.stringify({ name: friend.TitleDisplayName || friend.Username || "Player", level: level, xp: xp,
         xpTarget: xpForNextLevel(level), avatar: avatarData.ProfileAvatar ? avatarData.ProfileAvatar.Value : "" });
 };
+
+
+// All Energy writers must take this lock. An uncertain operation leaves it in place for support.
+function energyLockId() { return "OCEnergyLock" + currentPlayerId; }
+function takeEnergyLock() { server.CreateSharedGroup({ SharedGroupId: energyLockId() }); }
+function releaseEnergyLock() { server.DeleteSharedGroup({ SharedGroupId: energyLockId() }); }
+
+var originalClaimDailyLoginReward = handlers.claimDailyLoginReward;
+handlers.claimDailyLoginReward = function (args) {
+    try { takeEnergyLock(); }
+    catch (e) { return JSON.stringify({ ok: false, uncertain: true, message: "An Energy update is being checked. Please contact support before retrying." }); }
+    var response;
+    try {
+        response = originalClaimDailyLoginReward(args);
+        var parsed = typeof response === "string" ? JSON.parse(response) : response;
+        if (!parsed || parsed.uncertain) return response;
+        releaseEnergyLock();
+        return response;
+    } catch (e) {
+        return JSON.stringify({ ok: false, uncertain: true, message: "The reward could not be confirmed. Contact support before retrying." });
+    }
+};
+
+var ENERGY_OFFERS = {
+    "10": { amount: 10, price: 5 }, "20": { amount: 20, price: 9 },
+    "30": { amount: 30, price: 12 }, "40": { amount: 40, price: 16 },
+    "60": { amount: 60, price: 20 }
+};
+
+handlers.purchaseEnergy = function (args) {
+    if (!currentPlayerId || !args || typeof args.requestId !== "string" || !/^[a-f0-9]{32}$/.test(args.requestId) ||
+        !Object.prototype.hasOwnProperty.call(ENERGY_OFFERS, String(args.offer)))
+        return JSON.stringify({ ok: false, message: "Invalid Energy offer." });
+    var offer = ENERGY_OFFERS[String(args.offer)];
+    try { takeEnergyLock(); }
+    catch (e) { return JSON.stringify({ ok: false, uncertain: true, message: "An Energy update is being checked. Contact support before trying again." }); }
+    var lockHeld = true;
+    function finish(result) {
+        if (!result.uncertain && lockHeld) {
+            try { releaseEnergyLock(); lockHeld = false; }
+            catch (e) { return JSON.stringify({ ok: false, uncertain: true, message: "The purchase needs checking. Contact support before retrying." }); }
+        }
+        return JSON.stringify(result);
+    }
+    try {
+        var data = server.GetUserReadOnlyData({ PlayFabId: currentPlayerId, Keys: ["Energy", "EnergyUpdatedAt"] }).Data || {};
+        if (!data.Energy || !data.EnergyUpdatedAt)
+            return finish({ ok: false, message: "Energy is not ready. Return to the lobby and try again." });
+        var now = Date.now();
+        var energy = readInteger(data, "Energy", 0, 0);
+        var updated = readInteger(data, "EnergyUpdatedAt", now, 0);
+        if (updated > now) return finish({ ok: false, message: "Energy data is unavailable." });
+        var current = Math.min(PROGRESSION_ENERGY_MAX, energy + Math.floor((now - updated) / PROGRESSION_ENERGY_RECHARGE_MS));
+        if (current + offer.amount > PROGRESSION_ENERGY_MAX)
+            return finish({ ok: false, message: "Not enough Energy capacity for this pack." });
+        var inventory = server.GetUserInventory({ PlayFabId: currentPlayerId });
+        if (!inventory.VirtualCurrency || typeof inventory.VirtualCurrency.DM !== "number")
+            return finish({ ok: false, message: "Diamonds are unavailable." });
+        if (inventory.VirtualCurrency.DM < offer.price)
+            return finish({ ok: false, message: "Not enough Diamonds." });
+        // This permanent request marker makes repeated request IDs fail closed.
+        try { server.CreateSharedGroup({ SharedGroupId: "OCEnergyTxn" + currentPlayerId + args.requestId }); }
+        catch (e) { return finish({ ok: false, uncertain: true, message: "This purchase may already be processing. Contact support before retrying." }); }
+        var debit;
+        try { debit = server.SubtractUserVirtualCurrency({ PlayFabId: currentPlayerId, VirtualCurrency: "DM", Amount: offer.price }); }
+        catch (e) { return finish({ ok: false, uncertain: true, message: "The Diamond charge could not be confirmed. Contact support before retrying." }); }
+        if (!debit || typeof debit.Balance !== "number" || debit.Balance < 0)
+            return finish({ ok: false, uncertain: true, message: "The Diamond charge needs checking. Contact support before retrying." });
+        var newEnergy = current + offer.amount;
+        var remaining = (now - updated) % PROGRESSION_ENERGY_RECHARGE_MS;
+        try { server.UpdateUserReadOnlyData({ PlayFabId: currentPlayerId, Data: {
+            Energy: String(newEnergy), EnergyUpdatedAt: String(newEnergy >= PROGRESSION_ENERGY_MAX ? now : now - remaining)
+        }}); }
+        catch (e) { return finish({ ok: false, uncertain: true, message: "The Energy grant could not be confirmed. Contact support before retrying." }); }
+        return finish({ ok: true, energy: newEnergy, energyMax: PROGRESSION_ENERGY_MAX, diamonds: debit.Balance, message: "Energy added." });
+    } catch (e) {
+        return finish({ ok: false, uncertain: true, message: "The purchase could not be confirmed. Contact support before retrying." });
+    }
+};
