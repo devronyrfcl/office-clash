@@ -112,6 +112,20 @@ public class AudioManager : MonoBehaviour
         Destroy(instance, sound.clip.length + 0.1f);
     }
 
+
+    [Header("Vibration")]
+    [SerializeField] float vibrationCooldown = 0.25f;
+    float nextVibrationTime;
+
+    public void Vibrate()
+    {
+        if (!GameSettingsToggles.VibrationEnabled || Time.unscaledTime < nextVibrationTime) return;
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+        Handheld.Vibrate();
+        nextVibrationTime = Time.unscaledTime + Mathf.Max(0f, vibrationCooldown);
+#endif
+    }
+
     public void PlaySFX(string name)
     {
         Sound s = Array.Find(sfxSounds ?? Array.Empty<Sound>(), x => x != null && x.name == name);

@@ -59,6 +59,26 @@ public class FriendInbox : MonoBehaviour
         if (!fetching) RefreshMessages();
         RenderMessages();
     }
+
+    public void OpenConversation(string friendId, string displayName)
+    {
+        if (string.IsNullOrEmpty(friendId) || !PlayFabClientAPI.IsClientLoggedIn()) return;
+        string currentPlayer = PlayFabSettings.staticPlayer.PlayFabId;
+        if (playerId != currentPlayer)
+        {
+            generation++; fetching = false;
+            messages = Array.Empty<Message>(); friends.Clear(); selected = null; unread = 0;
+            playerId = currentPlayer;
+        }
+        Open();
+        selected = friendId;
+        friends[friendId] = string.IsNullOrWhiteSpace(displayName) ? "Friend" : displayName;
+        pendingId = pendingBody = pendingFriend = null;
+        input.text = "";
+        RenderFriends();
+        RenderMessages();
+    }
+
     public void Close() { popup.SetActive(false); }
     void RefreshFriends()
     {
@@ -71,6 +91,7 @@ public class FriendInbox : MonoBehaviour
                 friends[f.FriendPlayFabId] = !string.IsNullOrWhiteSpace(f.TitleDisplayName) ? f.TitleDisplayName : (!string.IsNullOrWhiteSpace(f.Username) ? f.Username : "Friend");
             }
             RenderFriends();
+            if (popup.activeSelf) RenderMessages();
         }, error => { if (this != null && request == generation && popup.activeSelf) status.text = "Could not load friends. Reopen to retry."; });
     }
     void RefreshMessages()

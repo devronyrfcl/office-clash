@@ -127,7 +127,7 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
     bool hasReleasedThrow = false;
     float swingTimer = 0f;
     float windupSign = 1f;
-    Vector3 swingAnchorLocal = Vector3.zero;
+    Vector3 swingAxis = Vector3.right;
     Vector3 swingThrowVelocity = Vector3.zero;
 
     float startSlerpPositionSpring = 0.0f;
@@ -151,6 +151,7 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
 
         playerHealth = GetComponent<PlayerHealth>();
         playerInventory = GetComponent<PlayerInventory>();
+        ConfigureCharacterPhysics();
 
     }
 
@@ -179,6 +180,36 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
 
     }
 
+
+
+    Rigidbody[] characterBodies;
+
+    void ConfigureCharacterPhysics()
+    {
+        characterBodies = GetComponentsInChildren<Rigidbody>();
+        foreach (var body in characterBodies)
+        {
+            if (body.isKinematic) continue;
+            body.solverIterations = Mathf.Max(body.solverIterations, 12);
+            body.solverVelocityIterations = Mathf.Max(body.solverVelocityIterations, 8);
+            body.maxDepenetrationVelocity = Mathf.Min(body.maxDepenetrationVelocity, 3f);
+            body.collisionDetectionMode = body == rigidbody3D
+                ? CollisionDetectionMode.ContinuousDynamic
+                : CollisionDetectionMode.ContinuousSpeculative;
+        }
+    }
+
+    void ApplyJumpImpulse()
+    {
+        float totalMass = 0f;
+        foreach (var body in characterBodies)
+            if (body != null && !body.isKinematic) totalMass += body.mass;
+        if (totalMass <= 0f) return;
+        // Give the linked bodies equal takeoff velocity without stretching their joints.
+        foreach (var body in characterBodies)
+            if (body != null && !body.isKinematic)
+                body.AddForce(Vector3.up * (20f * body.mass / totalMass), ForceMode.Impulse);
+    }
 
     public override void FixedUpdateNetwork()
     {
@@ -273,7 +304,7 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
                 {
                     jumpNeedsLanding = true;
                     jumpRearmDelay = TickTimer.CreateFromSeconds(Runner, 0.2f);
-                    rigidbody3D.AddForce(transform.up * 20f, ForceMode.Impulse);
+                    ApplyJumpImpulse();
                     if (Object.HasStateAuthority)
                         RPC_PlayJumpLandingSound(false, (byte)Random.Range(1, 9), transform.position);
                 }
@@ -841,20 +872,20 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
         swingTimer = 0f;
         hasReleasedThrow = false;
 
-        //Where the object will leave from and how fast, this is the same as the line the player saw
-        swingAnchorLocal = transform.InverseTransformPoint(hand.transform.position);
+        hand.SetAnchor(hand.transform.position, 0f);
         swingThrowVelocity = GetThrowVelocity(throwCharge);
 
         //Wind up away from the throwing direction, no matter how the arm hangs
         Vector3 armVector = hand.transform.position - hand.Arm.transform.position;
-        Vector3 right = Vector3.Cross(Vector3.up, GetFlatForward());
+        Vector3 right = Vector3.Cross(Vector3.up, GetThrowDirection()).normalized;
+        swingAxis = right;
 
         float forwardBefore = Vector3.Dot(armVector, GetFlatForward());
         float forwardAfter = Vector3.Dot(Quaternion.AngleAxis(windupAngle, right) * armVector, GetFlatForward());
 
         windupSign = forwardAfter < forwardBefore ? 1f : -1f;
 
-        hand.Arm.BeginSwing(swingSpring, swingDamper, swingMaxAngularVelocity);
+        hand.Arm.BeginSwing(Mathf.Max(swingSpring, 1200f), Mathf.Max(swingDamper, 55f), swingMaxAngularVelocity);
     }
 
 
@@ -886,41 +917,43 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
         {
             name = "whoosh_swish_small_" + Random.Range(1, 21).ToString("00");
         }
-        if (Object.HasInputAuthority && !IsBot) AudioManager.Instance.PlaySFX(name);
+        if (Object.HasInputAuthority && !IsBot)
+        {
+            AudioManager.Instance.PlaySFX(name);
+            AudioManager.Instance.Vibrate();
+        }
         else AudioManager.Instance.PlaySFXAt(name, transform.position);
     }
 
     void UpdateThrowSwing(float deltaTime)
     {
         HandGrabHandler hand = HeldHand;
-
         swingTimer += deltaTime;
 
-        float releaseTime = windupTime + swingTime * releasePoint;
-
-        //Wind up slowly, then swing quickly with an accelerating arm
+        float windup = Mathf.Max(windupTime, 0.24f);
+        float forwardSwing = Mathf.Max(swingTime, 0.24f);
+        float recovery = Mathf.Max(followThroughTime, 0.25f);
+        float releaseTime = windup + forwardSwing * releasePoint;
+        float backAngle = windupAngle * windupSign;
+        float endAngle = -followThroughAngle * windupSign;
         float angle;
-
-        if(swingTimer < windupTime)
-            angle = Mathf.Lerp(0f, windupAngle * windupSign, Mathf.SmoothStep(0f, 1f, swingTimer / windupTime));
-        else
+        if (swingTimer < windup)
+            angle = Mathf.Lerp(0f, backAngle, Mathf.SmoothStep(0f, 1f, swingTimer / windup));
+        else if (swingTimer < windup + forwardSwing)
         {
-            float swingProgress = Mathf.Clamp01((swingTimer - windupTime) / swingTime);
-
-            angle = Mathf.Lerp(windupAngle * windupSign, -followThroughAngle * windupSign, swingProgress * swingProgress);
+            float progress = Mathf.Clamp01((swingTimer - windup) / forwardSwing);
+            angle = Mathf.Lerp(backAngle, endAngle, Mathf.SmoothStep(0f, 1f, progress));
         }
+        else
+            angle = Mathf.Lerp(endAngle, 0f, Mathf.SmoothStep(0f, 1f, (swingTimer - windup - forwardSwing) / recovery));
 
-        hand.Arm.SetSwingAngle(Vector3.Cross(Vector3.up, GetFlatForward()), angle);
+        hand.Arm.SetSwingAngle(swingAxis, angle);
+        hand.SetAnchor(hand.transform.position, 0f);
 
-        //The object settles onto the launch point while the arm swings past it
-        hand.SetAnchor(transform.TransformPoint(swingAnchorLocal), Mathf.SmoothStep(0f, 1f, swingTimer / releaseTime));
-
-        if(!hasReleasedThrow && swingTimer >= releaseTime)
+        if (!hasReleasedThrow && swingTimer >= releaseTime)
         {
             hasReleasedThrow = true;
-
             Vector3 spin = Vector3.Cross(Vector3.up, GetFlatForward()) * -swingThrowVelocity.magnitude * 0.5f;
-
             Rigidbody thrownBody = hand.HeldBody;
             ThrowableItem thrownItem = thrownBody != null ? thrownBody.GetComponentInParent<ThrowableItem>() : null;
             byte size = (byte)(thrownItem != null && thrownItem.Data != null ? thrownItem.Data.itemClass : ItemClass.Small);
@@ -929,9 +962,8 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
             if (playThrowSound) RPC_PlayThrowSound(size, throwCharge);
         }
 
-        if(swingTimer >= windupTime + swingTime + followThroughTime)
+        if (swingTimer >= windup + forwardSwing + recovery)
         {
-            //Relax the arm back to the floppy ragdoll
             hand.Arm.EndSwing();
             ResetGrabState();
         }

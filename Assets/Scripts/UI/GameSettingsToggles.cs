@@ -47,8 +47,6 @@ public class GameSettingsToggles : MonoBehaviour
 
     public static void Vibrate()
     {
-#if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
-        if (VibrationEnabled) Handheld.Vibrate();
-#endif
+        if (AudioManager.Instance != null) AudioManager.Instance.Vibrate();
     }
 }

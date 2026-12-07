@@ -2,7 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// Navigation for the existing shop preview. Offers are not connected to purchases yet.
+// Scroll navigation for shop sections, including the Energy purchases.
 public class ShopPanel : MonoBehaviour
 {
     [SerializeField] GameObject shop;
@@ -40,14 +40,7 @@ public class ShopPanel : MonoBehaviour
         shop.SetActive(true);
         shop.transform.SetAsLastSibling();
         Canvas.ForceUpdateCanvases();
-        if (category == 4) ShowEnergy(); else GoTo(category);
-    }
-    void ShowEnergy()
-    {
-        var energy = shop.transform.Find("EnergyOffers");
-        if (energy != null) energy.gameObject.SetActive(true);
-        scroll.gameObject.SetActive(false);
-        if (focus != null) focus.gameObject.SetActive(false);
+        GoTo(category);
         var energyShop = GetComponent<EnergyShop>();
         if (energyShop != null && energyShop.enabled) energyShop.Open();
     }
@@ -63,14 +56,13 @@ public class ShopPanel : MonoBehaviour
     void GoTo(int category)
     {
         if (scroll == null || scroll.content == null || category < 0 || category >= sections.Length || sections[category] == null) return;
-        var energy = shop.transform.Find("EnergyOffers");
-        if (energy != null) energy.gameObject.SetActive(false);
         scroll.gameObject.SetActive(true);
         if (focus != null) focus.gameObject.SetActive(true);
         var notice = shop.transform.Find("PreviewNotice");
         if (notice != null && notice.GetComponent<TMP_Text>() != null) notice.GetComponent<TMP_Text>().text = "SHOP PREVIEW  •  PURCHASES COMING SOON";
         float overflow = Mathf.Max(0, scroll.content.rect.width - ((RectTransform)scroll.transform).rect.width);
-        float left = category * overflow / Mathf.Max(1, sections.Length - 1);
+        Bounds bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(scroll.content, sections[category]);
+        float left = bounds.min.x - scroll.content.rect.xMin;
         scroll.StopMovement();
         scroll.horizontalNormalizedPosition = overflow > 0 ? Mathf.Clamp01(left / overflow) : 0;
         UpdateFocus();
@@ -79,7 +71,16 @@ public class ShopPanel : MonoBehaviour
     {
         if (scroll == null || focus == null || tabs.Length == 0 || sections.Length != tabs.Length) return;
         float overflow = Mathf.Max(0, scroll.content.rect.width - ((RectTransform)scroll.transform).rect.width);
-        int current = Mathf.Clamp(Mathf.RoundToInt(scroll.horizontalNormalizedPosition * (tabs.Length - 1)), 0, tabs.Length - 1);
-        if (tabs[current] != null) { var position = focus.anchoredPosition; position.x = tabs[current].anchoredPosition.x; focus.anchoredPosition = position; }
+        float visibleCenter = scroll.content.rect.xMin + scroll.horizontalNormalizedPosition * overflow + ((RectTransform)scroll.transform).rect.width * .5f;
+        int current = 0;
+        float nearest = float.MaxValue;
+        for (int i = 0; i < sections.Length; i++)
+        {
+            if (sections[i] == null) continue;
+            var bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(scroll.content, sections[i]);
+            float distance = Mathf.Abs(bounds.center.x - visibleCenter);
+            if (distance < nearest) { nearest = distance; current = i; }
+        }
+        if (tabs[current] != null) { var position = focus.position; position.x = tabs[current].TransformPoint(tabs[current].rect.center).x; focus.position = position; }
     }
 }

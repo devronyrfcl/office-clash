@@ -22,6 +22,7 @@ public class SyncPhysicsObject : MonoBehaviour
     //Swing override, used to drive an arm by code instead of by the animation
     bool isSwinging = false;
     Quaternion swingLocalRotation;
+    Quaternion swingBaseRotation;
 
 
     void Awake()
@@ -56,6 +57,8 @@ public class SyncPhysicsObject : MonoBehaviour
     public void BeginSwing(float spring, float damper, float maxAngularVelocity)
     {
         isSwinging = true;
+        swingBaseRotation = animatedRigidbody3D.transform.localRotation;
+        swingLocalRotation = swingBaseRotation;
 
         JointDrive jointDrive = joint.slerpDrive;
         jointDrive.positionSpring = spring;
@@ -73,7 +76,7 @@ public class SyncPhysicsObject : MonoBehaviour
 
         Vector3 localAxis = animatedTransform.parent.InverseTransformDirection(worldAxis);
 
-        swingLocalRotation = Quaternion.AngleAxis(angle, localAxis) * animatedTransform.localRotation;
+        swingLocalRotation = Quaternion.AngleAxis(angle, localAxis) * swingBaseRotation;
     }
 
     //Gives the limb back to the animation and relaxes it to its normal floppy drive

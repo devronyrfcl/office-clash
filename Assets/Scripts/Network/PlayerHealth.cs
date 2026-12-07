@@ -64,7 +64,8 @@ public class PlayerHealth : NetworkBehaviour
     {
         if (Object == null || !Object.IsValid || !Object.HasInputAuthority) return;
         int current = Health;
-        if (observedHealth && current < previousRenderedHealth) GameSettingsToggles.Vibrate();
+        if (observedHealth && current < previousRenderedHealth && AudioManager.Instance != null)
+            AudioManager.Instance.Vibrate();
         previousRenderedHealth = current;
         observedHealth = true;
     }

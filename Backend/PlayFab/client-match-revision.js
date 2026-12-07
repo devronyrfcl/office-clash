@@ -464,18 +464,9 @@ handlers.claimClientMatch = function (args) {
         catch (e) { return JSON.stringify({ ok: false, uncertain: true, message: "Another reward is being checked. Contact support." }); }
         existing = readRecord();
         if (existing) return finish(previous(existing));
-        try { takeEnergyLock(); energyLockHeld = true; }
-        catch (e) { return retryLater("Energy is being updated. Try again later."); }
-        var data = server.GetUserReadOnlyData({ PlayFabId: currentPlayerId, Keys: ["Level", "XP", "MatchStats", "Energy", "EnergyUpdatedAt"] }).Data || {};
-        if (!data.Energy || !data.EnergyUpdatedAt) return retryLater("Energy is not ready. Try again later.");
-        var energyNow = Date.now();
-        var energyValue = readInteger(data, "Energy", 0, 0);
-        var energyUpdated = readInteger(data, "EnergyUpdatedAt", energyNow, 0);
-        if (energyUpdated > energyNow) return retryLater("Energy data is unavailable.");
-        var regeneratedEnergy = Math.floor((energyNow - energyUpdated) / PROGRESSION_ENERGY_RECHARGE_MS);
-        var currentEnergy = Math.min(PROGRESSION_ENERGY_MAX, energyValue + regeneratedEnergy);
-        if (currentEnergy < 1) return retryLater("Not enough Energy to settle this match. Recharge and try again.");
-        var energyBase = currentEnergy >= PROGRESSION_ENERGY_MAX ? energyNow : energyNow - ((energyNow - energyUpdated) % PROGRESSION_ENERGY_RECHARGE_MS);
+        var entryKey = "MatchEntry_" + args.matchId;
+        var data = server.GetUserReadOnlyData({ PlayFabId: currentPlayerId, Keys: ["Level", "XP", "MatchStats", entryKey] }).Data || {};
+        if (!data[entryKey] || data[entryKey].Value !== "paid") return retryLater("Match entry has not been confirmed.");
         if (!data.Level || !data.XP) return finish({ ok: false, message: "Player progression is not ready yet." });
         var level = readInteger(data, "Level", 1, 1);
         var xp = readInteger(data, "XP", 0, 0);
@@ -510,8 +501,7 @@ handlers.claimClientMatch = function (args) {
         writeRecord(record, "started");
         writeRecord(record, "writing_progress");
         server.UpdateUserReadOnlyData({ PlayFabId: currentPlayerId, Data: {
-            Level: String(level), XP: String(xp), MatchStats: JSON.stringify(stats),
-            Energy: String(currentEnergy - 1), EnergyUpdatedAt: String(energyBase)
+            Level: String(level), XP: String(xp), MatchStats: JSON.stringify(stats)
         } });
         writeRecord(record, "adding_gold");
         var gold = server.AddUserVirtualCurrency({ PlayFabId: currentPlayerId, VirtualCurrency: "GD", Amount: goldAward });
@@ -708,5 +698,52 @@ handlers.sendFriendMessage = function (args) {
         for (var m = locked.length - 1; m >= 0; m--) {
             try { server.DeleteSharedGroup({ SharedGroupId: "OCInboxLock" + locked[m] }); } catch (e) { log.error("Inbox lock could not be released"); }
         }
+    }
+};
+
+handlers.beginClientMatch = function (args) {
+    if (!currentPlayerId || !args || typeof args.matchId !== "string" || !/^[a-f0-9]{16}$/.test(args.matchId))
+        return JSON.stringify({ ok: false, message: "Invalid match." });
+    var entryKey = "MatchEntry_" + args.matchId;
+    function read() {
+        return server.GetUserReadOnlyData({ PlayFabId: currentPlayerId, Keys: [entryKey, "Energy", "EnergyUpdatedAt"] }).Data || {};
+    }
+    var data = read();
+    if (data[entryKey] && data[entryKey].Value === "paid") return JSON.stringify({ ok: true });
+    try { takeEnergyLock(); }
+    catch (e) { return JSON.stringify({ ok: false, uncertain: true, message: "Energy is being updated. Try again." }); }
+    var writing = false;
+    function finish(value) {
+        try { releaseEnergyLock(); }
+        catch (e) { return JSON.stringify({ ok: false, uncertain: true, message: "Energy needs checking." }); }
+        return JSON.stringify(value);
+    }
+    try {
+        data = read();
+        if (data[entryKey] && data[entryKey].Value === "paid") return finish({ ok: true });
+        if (!data.Energy || !data.EnergyUpdatedAt) return finish({ ok: false, uncertain: true, message: "Energy is not ready." });
+        var now = Date.now();
+        var energy = readInteger(data, "Energy", 0, 0);
+        var updated = readInteger(data, "EnergyUpdatedAt", now, 0);
+        if (updated > now) return finish({ ok: false, message: "Energy data is unavailable." });
+        var current = Math.min(PROGRESSION_ENERGY_MAX, energy + Math.floor((now - updated) / PROGRESSION_ENERGY_RECHARGE_MS));
+        if (current < 1) return finish({ ok: false, message: "You need 1 Energy to play." });
+        var fields = {
+            Energy: String(current - 1),
+            EnergyUpdatedAt: String(current >= PROGRESSION_ENERGY_MAX ? now : now - ((now - updated) % PROGRESSION_ENERGY_RECHARGE_MS))
+        };
+        fields[entryKey] = "paid";
+        writing = true;
+        server.UpdateUserReadOnlyData({ PlayFabId: currentPlayerId, Data: fields });
+        return finish({ ok: true, energy: current - 1 });
+    } catch (e) {
+        if (writing) {
+            try {
+                var check = read();
+                if (check[entryKey] && check[entryKey].Value === "paid") return finish({ ok: true });
+            } catch (ignored) {}
+            return JSON.stringify({ ok: false, uncertain: true, message: "Energy charge could not be confirmed." });
+        }
+        return finish({ ok: false, uncertain: true, message: "Could not check Energy." });
     }
 };

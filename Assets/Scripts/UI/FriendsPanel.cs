@@ -36,6 +36,7 @@ public class FriendsPanel : MonoBehaviour
         if (friendProfile != null) friendProfile.SetActive(false);
         popup.SetActive(true);
         popup.transform.SetAsLastSibling();
+        suggestOnOpen = UnityEngine.Random.value < 0.5f;
         Refresh();
     }
 
@@ -53,6 +54,7 @@ public class FriendsPanel : MonoBehaviour
     {
         int request = ++version;
         ClearRows();
+        friendIds.Clear();
         playerName.interactable = !previewMode;
         addButton.interactable = !previewMode;
         if (previewMode) { ShowExamples(); return; }
@@ -61,7 +63,7 @@ public class FriendsPanel : MonoBehaviour
         PlayFabClientAPI.GetFriendsList(new GetFriendsListRequest(), result =>
         {
             if (!Current(request)) return;
-            if (result.Friends == null || result.Friends.Count == 0) { status.text = "No friends yet. Add a player by display name."; return; }
+            if (result.Friends == null || result.Friends.Count == 0) { status.text = "No friends yet. Add a player by display name."; LoadSuggestion(request); return; }
             status.text = result.Friends.Count + (result.Friends.Count == 1 ? " friend" : " friends");
             foreach (var friend in result.Friends)
             {
@@ -73,14 +75,110 @@ public class FriendsPanel : MonoBehaviour
                 label.text = !string.IsNullOrWhiteSpace(friend.TitleDisplayName) ? friend.TitleDisplayName : (!string.IsNullOrWhiteSpace(friend.Username) ? friend.Username : friend.FriendPlayFabId);
                 var button = row.transform.Find("Remove").GetComponent<Button>();
                 string id = friend.FriendPlayFabId;
+                friendIds.Add(id);
                 button.GetComponentInChildren<TMP_Text>(true).text = "INVITE";
                 button.onClick.AddListener(() => Invite(id));
                 var rowButton = row.GetComponent<Button>();
                 if (rowButton == null) rowButton = row.AddComponent<Button>();
                 string displayName = label.text;
+                ConfigureFriendCard(row, id, displayName, request);
                 rowButton.onClick.AddListener(() => OpenFriendProfile(id, displayName));
             }
+            LoadSuggestion(request);
         }, error => { if (Current(request)) status.text = "Could not load friends. Close and try again."; });
+    }
+
+
+
+    bool suggestOnOpen;
+    readonly System.Collections.Generic.HashSet<string> friendIds = new System.Collections.Generic.HashSet<string>();
+
+    void LoadSuggestion(int request)
+    {
+        if (!suggestOnOpen) return;
+        PlayFabClientAPI.GetLeaderboard(new GetLeaderboardRequest {
+            StatisticName = "Wins", StartPosition = 0, MaxResultsCount = 100
+        }, result => {
+            if (!Current(request) || result.Leaderboard == null) return;
+            var candidates = result.Leaderboard.FindAll(x => !string.IsNullOrEmpty(x.PlayFabId) &&
+                x.PlayFabId != PlayFabSettings.staticPlayer.PlayFabId && !friendIds.Contains(x.PlayFabId) &&
+                !string.IsNullOrWhiteSpace(x.DisplayName));
+            if (candidates.Count == 0) return;
+            var player = candidates[UnityEngine.Random.Range(0, candidates.Count)];
+            var row = Instantiate(rowTemplate, listContent);
+            row.name = "Suggested_Friend";
+            row.transform.SetSiblingIndex(1);
+            row.SetActive(true);
+            row.GetComponent<UnityEngine.UI.Image>().color = new Color(.16f, .24f, .34f, 1f);
+            row.transform.Find("Name").GetComponent<TMP_Text>().text = player.DisplayName;
+            var subtitle = row.transform.Find("Subtitle");
+            if (subtitle != null) subtitle.GetComponent<TMP_Text>().text = "SUGGESTED PLAYER  •  " + player.StatValue + " wins";
+            var add = row.transform.Find("Remove").GetComponent<Button>();
+            add.GetComponentInChildren<TMP_Text>(true).text = "ADD FRIEND";
+            add.onClick.AddListener(() => AddSuggested(player.PlayFabId, row, request));
+            var dismiss = row.transform.Find("Message").GetComponent<Button>();
+            dismiss.GetComponentInChildren<TMP_Text>(true).text = "NOT NOW";
+            dismiss.onClick.AddListener(() => { suggestOnOpen = false; row.SetActive(false); });
+            var portrait = row.transform.Find("Avatar/Portrait").GetComponent<UnityEngine.UI.Image>();
+            if (profileAvatars != null && profileAvatars.Length > 0) portrait.sprite = profileAvatars[0];
+            PlayFabClientAPI.GetUserData(new GetUserDataRequest { PlayFabId = player.PlayFabId, Keys = new System.Collections.Generic.List<string> { "ProfileAvatar" } }, avatar => {
+                if (!Current(request) || row == null || avatar.Data == null || !avatar.Data.ContainsKey("ProfileAvatar")) return;
+                foreach (var sprite in profileAvatars)
+                    if (sprite != null && sprite.name == avatar.Data["ProfileAvatar"].Value) { portrait.sprite = sprite; break; }
+            }, error => { });
+        }, error => { });
+    }
+
+    void AddSuggested(string id, GameObject row, int request)
+    {
+        if (busy || !Current(request)) return;
+        busy = true; addButton.interactable = false;
+        foreach (var button in row.GetComponentsInChildren<Button>()) button.interactable = false;
+        status.text = "Adding friend...";
+        PlayFabClientAPI.AddFriend(new AddFriendRequest { FriendPlayFabId = id }, result => {
+            if (!Current(request)) return;
+            busy = false; addButton.interactable = true;
+            if (!result.Created) { status.text = "This player could not be added. Refresh your friends and try again."; foreach (var button in row.GetComponentsInChildren<Button>()) button.interactable = true; return; }
+            suggestOnOpen = false; Refresh();
+        }, error => {
+            if (!Current(request)) return;
+            busy = false; addButton.interactable = true;
+            if (row != null) foreach (var button in row.GetComponentsInChildren<Button>()) button.interactable = true;
+            status.text = "Could not add this player. Please try again.";
+        });
+    }
+
+    void ConfigureFriendCard(GameObject row, string id, string displayName, int request)
+    {
+        var message = row.transform.Find("Message");
+        if (message != null)
+            message.GetComponent<Button>().onClick.AddListener(() => MessageFriend(id, displayName));
+        var avatarTransform = row.transform.Find("Avatar/Portrait");
+        if (avatarTransform == null) return;
+        var image = avatarTransform.GetComponent<UnityEngine.UI.Image>();
+        image.enabled = profileAvatars != null && profileAvatars.Length > 0;
+        if (image.enabled) image.sprite = profileAvatars[0];
+        PlayFabClientAPI.ExecuteCloudScript(new ExecuteCloudScriptRequest {
+            FunctionName = "getFriendProfile", FunctionParameter = new FriendProfileRequest { playFabId = id }
+        }, result => {
+            if (!Current(request) || row == null || image == null || result.Error != null) return;
+            try {
+                var data = JsonUtility.FromJson<FriendProfileResult>(result.FunctionResult as string);
+                if (data == null || profileAvatars == null) return;
+                var subtitle = row.transform.Find("Subtitle");
+                if (subtitle != null) subtitle.GetComponent<TMP_Text>().text = "LEVEL " + data.level + "  •  TAP CARD TO VIEW PROFILE";
+                foreach (var sprite in profileAvatars)
+                    if (sprite != null && sprite.name == data.avatar) { image.sprite = sprite; image.enabled = true; break; }
+            } catch (Exception) { }
+        }, error => { });
+    }
+
+    void MessageFriend(string id, string displayName)
+    {
+        var inbox = FindObjectOfType<FriendInbox>();
+        if (inbox == null) { status.text = "Inbox is unavailable."; return; }
+        Close();
+        inbox.OpenConversation(id, displayName);
     }
 
     public void Add()

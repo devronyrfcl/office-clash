@@ -10,6 +10,7 @@ public static class MatchRewards
     {
         public string matchId;
         public bool won;
+        public bool entryOnly;
         public int eliminations, damageDealt, placement;
     }
     [Serializable] class QueueData { public List<Claim> claims = new List<Claim>(); }
@@ -23,13 +24,29 @@ public static class MatchRewards
     const string Prefix = "PendingMatchRewards_";
     static bool sending;
     public static event Action<string, Response> Completed;
+    public static event Action<string, Response> EntryCompleted;
+
+
+    public static void BeginMatch(string matchId)
+    {
+        string player = PlayerId();
+        if (string.IsNullOrEmpty(player) || string.IsNullOrEmpty(matchId)) return;
+        var queue = Load(player);
+        if (!queue.claims.Exists(item => item != null && item.entryOnly && item.matchId == matchId))
+        {
+            queue.claims.Insert(0, new Claim { matchId = matchId, entryOnly = true });
+            Save(player, queue);
+        }
+        RetryPending();
+    }
 
     public static void Submit(Claim claim)
     {
         string player = PlayerId();
         if (string.IsNullOrEmpty(player) || claim == null || string.IsNullOrEmpty(claim.matchId)) return;
+        BeginMatch(claim.matchId);
         var queue = Load(player);
-        if (!queue.claims.Exists(item => item != null && item.matchId == claim.matchId))
+        if (!queue.claims.Exists(item => item != null && !item.entryOnly && item.matchId == claim.matchId))
         {
             queue.claims.Add(claim);
             Save(player, queue);
@@ -47,7 +64,7 @@ public static class MatchRewards
         if (claim == null || string.IsNullOrEmpty(claim.matchId)) return;
         sending = true;
         PlayFabClientAPI.ExecuteCloudScript(new ExecuteCloudScriptRequest {
-            FunctionName = "claimClientMatch", FunctionParameter = claim
+            FunctionName = claim.entryOnly ? "beginClientMatch" : "claimClientMatch", FunctionParameter = claim
         }, result => {
             sending = false;
             if (PlayerId() != player) return;
@@ -57,10 +74,11 @@ public static class MatchRewards
             if (response.ok || !response.uncertain)
             {
                 var latest = Load(player);
-                latest.claims.RemoveAll(item => item != null && item.matchId == claim.matchId);
+                latest.claims.RemoveAll(item => item != null && item.matchId == claim.matchId && item.entryOnly == claim.entryOnly);
                 Save(player, latest);
             }
-            Completed?.Invoke(claim.matchId, response);
+            if (claim.entryOnly) EntryCompleted?.Invoke(claim.matchId, response);
+            else Completed?.Invoke(claim.matchId, response);
             if (response.ok)
             {
                 var stats = UnityEngine.Object.FindObjectOfType<LobbyPlayerStats>();
@@ -70,7 +88,11 @@ public static class MatchRewards
         }, error => {
             sending = false;
             if (PlayerId() == player)
-                Completed?.Invoke(claim.matchId, new Response { uncertain = true, message = "Reward could not be confirmed." });
+            {
+                var failure = new Response { uncertain = true, message = "Match update could not be confirmed." };
+                if (claim.entryOnly) EntryCompleted?.Invoke(claim.matchId, failure);
+                else Completed?.Invoke(claim.matchId, failure);
+            }
         });
     }
 

@@ -18,7 +18,7 @@ public class EnergyShop : MonoBehaviour
     void Awake()
     {
         if (!enabled) return;
-        var root = transform.Find("Shop/EnergyOffers/EnergyCards/Group");
+        var root = transform.Find("Shop/ScrollRect/Content/Item_5/Group");
         if (root == null) return;
         buttons = new Button[offers.Length];
         int i = 0;
@@ -46,7 +46,7 @@ public class EnergyShop : MonoBehaviour
             try { if (result.Error == null && result.FunctionResult is string json) availability = JsonUtility.FromJson<Availability>(json); } catch (Exception) { }
             bool ready = availability != null && availability.available;
             SetBusy(!ready);
-            SetText("Shop/PreviewNotice", ready ? "SELECT AN ENERGY PACK" : "ENERGY PURCHASES ARE NOT AVAILABLE");
+            SetText("Shop/PreviewNotice", ready ? "ENERGY PACKS AVAILABLE  •  OTHER ITEMS ARE PREVIEWS" : "ENERGY PURCHASES ARE NOT AVAILABLE");
         }, error => { if (this != null) SetText("Shop/PreviewNotice", "ENERGY PURCHASES ARE NOT AVAILABLE"); });
     }
     void Buy(int offer)

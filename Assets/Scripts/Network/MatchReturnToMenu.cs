@@ -22,17 +22,39 @@ public class MatchReturnToMenu : MonoBehaviour
     [Serializable] class RewardQuery { public string matchId; }
     [Serializable] class RewardResponse { public bool ok, pending, uncertain; public int gold, xp; }
     string rewardMatchId;
+    string entryMatchId;
+    bool entryPaid;
+    float nextEntryRetry;
     bool rewardQuerying, rewardFinished;
     float nextRewardCheck;
 
     void Awake() { runner = GetComponent<NetworkRunner>(); }
-    void OnEnable() { MatchRewards.Completed += OnRewardCompleted; }
-    void OnDisable() { MatchRewards.Completed -= OnRewardCompleted; }
+    void OnEnable() { MatchRewards.Completed += OnRewardCompleted; MatchRewards.EntryCompleted += OnEntryCompleted; }
+    void OnDisable() { MatchRewards.Completed -= OnRewardCompleted; MatchRewards.EntryCompleted -= OnEntryCompleted; }
 
     void Update()
     {
         if (returning || SceneManager.GetActiveScene().path != OfficeScene || runner == null) return;
         var round = RoundManager.Instance;
+
+        if (round != null && round.Object != null && round.Object.IsValid &&
+            (round.State == RoundState.Playing || round.State == RoundState.Ended) &&
+            round.TryGetResult(runner.LocalPlayer, out _) && PlayFabClientAPI.IsClientLoggedIn())
+        {
+            string id = round.MatchId.ToString();
+            if (entryMatchId != id)
+            {
+                entryMatchId = id;
+                nextEntryRetry = Time.realtimeSinceStartup + 3f;
+                MatchRewards.BeginMatch(id);
+            }
+            else if (!entryPaid && Time.realtimeSinceStartup >= nextEntryRetry)
+            {
+                nextEntryRetry = Time.realtimeSinceStartup + 3f;
+                MatchRewards.RetryPending();
+            }
+        }
+
         if (!resultShown && round != null && round.Object != null && round.Object.IsValid && round.State == RoundState.Ended)
         {
             resultShown = true;
@@ -67,6 +89,19 @@ public class MatchReturnToMenu : MonoBehaviour
             returnLabel.text = canLeave ? "RETURN TO LOBBY  (" + seconds + ")" : "WAITING FOR PLAYERS  (" + seconds + ")";
         }
         if (resultShown && Time.realtimeSinceStartup >= returnAt) ReturnToMenu();
+    }
+
+
+    void OnEntryCompleted(string matchId, MatchRewards.Response response)
+    {
+        if (this == null || matchId != entryMatchId) return;
+        if (response.ok) { entryPaid = true; return; }
+        if (response.uncertain || returning || resultShown) return;
+        resultShown = true;
+        ShowResult("MATCH ENTRY FAILED", false, default);
+        if (sceneResult != null) sceneResult.SetRewardStatus(response.message);
+        returnAt = Time.realtimeSinceStartup + 3f;
+        allowHostAt = Time.realtimeSinceStartup;
     }
 
     void OnRewardCompleted(string matchId, MatchRewards.Response response)
