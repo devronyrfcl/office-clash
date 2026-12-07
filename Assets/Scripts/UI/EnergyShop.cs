@@ -69,19 +69,23 @@ public class EnergyShop : MonoBehaviour
             Response response = null;
             try { if (result.Error == null && result.FunctionResult is string json) response = JsonUtility.FromJson<Response>(json); } catch (Exception) { }
             if (response == null || response.uncertain) {
+                UIAudio.Error();
                 Show(response != null && !string.IsNullOrEmpty(response.message) ? response.message : "The purchase could not be confirmed. Contact support before trying again.");
                 return;
             }
             PlayerPrefs.DeleteKey(key);
             PlayerPrefs.Save();
             if (response.ok) {
+                UIAudio.Reward();
                 SetText("Shop/Top/StatusBar_Group/Stats_Energy/Text_Value", response.energy + " / " + response.energyMax);
                 SetText("Shop/Top/StatusBar_Group/Stats_Gem/Text_Value", response.diamonds.ToString("N0"));
             }
+            if (!response.ok) UIAudio.Error();
             Show(string.IsNullOrEmpty(response.message) ? "Could not complete the purchase." : response.message);
         }, error => {
             if (this == null) return;
             SetBusy(false);
+            UIAudio.Error();
             Show("The purchase could not be confirmed. Contact support before trying again.");
         });
     }

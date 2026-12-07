@@ -81,6 +81,7 @@ public static class MatchRewards
             else Completed?.Invoke(claim.matchId, response);
             if (response.ok)
             {
+                if (!claim.entryOnly && !response.alreadySettled) UIAudio.Reward();
                 var stats = UnityEngine.Object.FindObjectOfType<LobbyPlayerStats>();
                 if (stats != null && stats.isActiveAndEnabled) stats.Refresh();
                 RetryPending();

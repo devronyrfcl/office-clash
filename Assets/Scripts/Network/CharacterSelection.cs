@@ -78,9 +78,9 @@ public static class CharacterSelection
             if (!Current(request, player)) return;
             PurchaseResponse response = null;
             try { if (result.Error == null && result.FunctionResult is string json) response = JsonUtility.FromJson<PurchaseResponse>(json); } catch (Exception) { }
-            if (response != null && response.ok) { Refresh(); completed?.Invoke(true, "Character purchased. Select it after your inventory refreshes."); }
-            else completed?.Invoke(false, response != null && !string.IsNullOrEmpty(response.message) ? response.message : "Could not confirm the purchase. Refresh your inventory before trying again.");
-        }, error => { if (Current(request, player)) completed?.Invoke(false, "Could not confirm the purchase. Refresh your inventory before trying again."); });
+            if (response != null && response.ok) { if (!response.alreadyOwned) UIAudio.Reward(); Refresh(); completed?.Invoke(true, "Character purchased. Select it after your inventory refreshes."); }
+            else { UIAudio.Error(); completed?.Invoke(false, response != null && !string.IsNullOrEmpty(response.message) ? response.message : "Could not confirm the purchase. Refresh your inventory before trying again."); }
+        }, error => { if (Current(request, player)) { UIAudio.Error(); completed?.Invoke(false, "Could not confirm the purchase. Refresh your inventory before trying again."); } });
     }
     public static byte[] CreateToken() => Encoding.UTF8.GetBytes(JsonUtility.ToJson(new Token { character = Selected }));
     public static int FromToken(byte[] data)

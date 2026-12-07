@@ -76,9 +76,11 @@ public class DetectCollision : MonoBehaviour
         if(playerHealth != null)
         {
             float damage = data.baseDamage * Mathf.Clamp(speed / fullDamageSpeed, 0.2f, 1.25f);
-
+            Vector3 hitPosition = collision.contactCount > 0 ? collision.GetContact(0).point : Hitrigidbody.worldCenterOfMass;
+            Vector3 hitNormal = collision.contactCount > 0 ? collision.GetContact(0).normal : Vector3.up;
             playerHealth.ApplyDamage(damage, item.LastThrower, false,
-                item.LastThrower == Fusion.PlayerRef.None && item.LastThrowerObject.IsValid, item.LastThrowerObject);
+                item.LastThrower == Fusion.PlayerRef.None && item.LastThrowerObject.IsValid, item.LastThrowerObject,
+                hitPosition, hitNormal);
         }
 
         item.ConsumeHit();

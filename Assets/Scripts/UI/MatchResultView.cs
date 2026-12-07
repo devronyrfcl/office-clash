@@ -13,6 +13,7 @@ public class MatchResultView : MonoBehaviour
 
     public void Show(string title, bool hasStats, MatchResultEntry stats, Action onReturn)
     {
+        UIAudio.Play("ui_menu_popup_message", true);
         gameObject.SetActive(true);
         transform.SetAsLastSibling();
         returnAction = onReturn;

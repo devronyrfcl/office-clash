@@ -123,16 +123,19 @@ public class MissionsPanel : MonoBehaviour
             try { response = JsonUtility.FromJson<MissionClaimResult>(result.FunctionResult as string); } catch (Exception) { }
             if (result.Error != null || response == null || !response.ok)
             {
+                UIAudio.Error();
                 SetClaimButtons();
                 message.text = response != null && !string.IsNullOrEmpty(response.message) ? response.message : "Could not confirm the reward. Check your balance before retrying.";
                 if (response != null && response.uncertain && claimButtons[index] != null) claimButtons[index].interactable = false;
                 return;
             }
+            UIAudio.Reward();
             RefreshMissionBalances();
             RefreshDaily();
         }, error => {
             claiming = false;
             if (!Current(version)) return;
+            UIAudio.Error();
             SetClaimButtons();
             if (claimButtons[index] != null) claimButtons[index].interactable = false;
             message.text = "Could not confirm the reward. Check your balance before retrying.";

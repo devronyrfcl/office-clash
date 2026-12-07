@@ -245,7 +245,7 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
             if (jumpNeedsLanding && jumpRearmDelay.Expired(Runner) && isGrounded && rigidbody3D.linearVelocity.y <= 0.05f)
             {
                 if (Object.HasStateAuthority && !IsEliminated)
-                    RPC_PlayJumpLandingSound(true, (byte)Random.Range(1, 12), transform.position);
+                    RPC_PlayJumpLandingFeedback(true, (byte)Random.Range(1, 12), transform.position);
                 jumpNeedsLanding = false;
                 jumpRearmDelay = TickTimer.None;
             }
@@ -306,7 +306,7 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
                     jumpRearmDelay = TickTimer.CreateFromSeconds(Runner, 0.2f);
                     ApplyJumpImpulse();
                     if (Object.HasStateAuthority)
-                        RPC_PlayJumpLandingSound(false, (byte)Random.Range(1, 9), transform.position);
+                        RPC_PlayJumpLandingFeedback(false, (byte)Random.Range(1, 9), transform.position);
                 }
             }
             else
@@ -378,8 +378,11 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
 
 
     [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
-    void RPC_PlayJumpLandingSound(bool landing, byte variation, Vector3 position)
+    void RPC_PlayJumpLandingFeedback(bool landing, byte variation, Vector3 position)
     {
+        var feedback = GetComponent<PlayerHitFeedback>();
+        if (feedback == null) feedback = gameObject.AddComponent<PlayerHitFeedback>();
+        feedback.PlayJump(landing, position, Object.HasInputAuthority && !IsBot);
         if (AudioManager.Instance == null) return;
         string sound = (landing ? "footstep_concrete_land_" : "foley_jump_movement_throw_") + variation.ToString("00");
         if (Object.HasInputAuthority && !IsBot) AudioManager.Instance.PlaySFX(sound);

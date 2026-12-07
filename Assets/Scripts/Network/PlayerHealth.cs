@@ -24,13 +24,17 @@ public class PlayerHealth : NetworkBehaviour
     //Last player that hurt us, used to credit eliminations
     [Networked] public PlayerRef LastAttacker { get; set; }
     [Networked] public NetworkId LastAttackerObject { get; set; }
+    [Networked] uint HitSequence { get; set; }
+    [Networked] Vector3 HitPosition { get; set; }
+    [Networked] Vector3 HitNormal { get; set; }
+    [Networked] NetworkBool HeavyHit { get; set; }
 
     [Networked] TickTimer invulnerableTimer { get; set; }
     [Networked] TickTimer despawnTimer { get; set; }
 
     NetworkPlayer networkPlayer;
-    int previousRenderedHealth;
-    bool observedHealth;
+    PlayerHitFeedback hitFeedback;
+    uint previousRenderedHitSequence;
 
     //Briefly protected from being knocked down again after getting up
     public bool IsInvulnerable => !invulnerableTimer.ExpiredOrNotRunning(Runner);
@@ -38,18 +42,20 @@ public class PlayerHealth : NetworkBehaviour
     void Awake()
     {
         networkPlayer = GetComponent<NetworkPlayer>();
+        hitFeedback = GetComponent<PlayerHitFeedback>();
+        if (hitFeedback == null) hitFeedback = gameObject.AddComponent<PlayerHitFeedback>();
     }
 
     public override void Spawned()
     {
         allPlayers.Add(this);
-        observedHealth = false;
 
         if (Object.HasInputAuthority)
             Local = this;
 
         if (HasStateAuthority)
             Health = maxHealth;
+        previousRenderedHitSequence = HitSequence;
     }
 
     public override void Despawned(NetworkRunner runner, bool hasState)
@@ -62,12 +68,13 @@ public class PlayerHealth : NetworkBehaviour
 
     public override void Render()
     {
-        if (Object == null || !Object.IsValid || !Object.HasInputAuthority) return;
-        int current = Health;
-        if (observedHealth && current < previousRenderedHealth && AudioManager.Instance != null)
-            AudioManager.Instance.Vibrate();
-        previousRenderedHealth = current;
-        observedHealth = true;
+        if (Object == null || !Object.IsValid) return;
+        if (HitSequence != previousRenderedHitSequence)
+        {
+            HitEffects.Play(HitPosition, HitNormal, HeavyHit);
+            hitFeedback.Play(HeavyHit, Object.HasInputAuthority && (networkPlayer == null || !networkPlayer.IsBot));
+        }
+        previousRenderedHitSequence = HitSequence;
     }
 
     public override void FixedUpdateNetwork()
@@ -83,7 +90,8 @@ public class PlayerHealth : NetworkBehaviour
     }
 
     //Host only. Returns true when the damage was applied
-    public bool ApplyDamage(float amount, PlayerRef attacker, bool ignoreRoundState = false, bool clearAttacker = false, NetworkId attackerObject = default)
+    public bool ApplyDamage(float amount, PlayerRef attacker, bool ignoreRoundState = false, bool clearAttacker = false, NetworkId attackerObject = default,
+        Vector3? hitPosition = null, Vector3? hitNormal = null)
     {
         if (!HasStateAuthority || IsEliminated)
             return false;
@@ -97,8 +105,12 @@ public class PlayerHealth : NetworkBehaviour
         Health = Mathf.Max(0, Health - damage);
         if (Health < previousHealth)
         {
+            HitPosition = hitPosition ?? transform.position + Vector3.up * .9f;
+            HitNormal = hitNormal ?? Vector3.up;
+            HeavyHit = previousHealth - Health >= heavyHitSoundDamage;
+            HitSequence++;
             byte soundIndex = (byte)(damage >= heavyHitSoundDamage ? Random.Range(12, 22) : Random.Range(0, 12));
-            RPC_PlayHitSound(soundIndex, transform.position);
+            RPC_PlayHitFeedback(soundIndex, hitPosition ?? transform.position + Vector3.up * .9f, hitNormal ?? Vector3.up);
         }
 
         if (clearAttacker || attacker != PlayerRef.None || attackerObject.IsValid)
@@ -117,7 +129,7 @@ public class PlayerHealth : NetworkBehaviour
 
 
     [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
-    void RPC_PlayHitSound(byte soundIndex, Vector3 position)
+    void RPC_PlayHitFeedback(byte soundIndex, Vector3 position, Vector3 normal)
     {
         if (AudioManager.Instance == null) return;
         string sound;

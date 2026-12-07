@@ -16,6 +16,7 @@ public class AudioManager : MonoBehaviour
         {
             Instance = this;
             DontDestroyOnLoad(gameObject);
+            if (GetComponent<UIAudioInstaller>() == null) gameObject.AddComponent<UIAudioInstaller>();
             SceneManager.activeSceneChanged += OnActiveSceneChanged;
         }
         else if (Instance != this)

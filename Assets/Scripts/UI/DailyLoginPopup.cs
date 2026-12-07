@@ -93,12 +93,14 @@ public class DailyLoginPopup : MonoBehaviour
                 if (result.Error != null || response == null) { ClaimUncertain(); return; }
                 if (response.ok)
                 {
+                    if (!response.alreadyClaimed) UIAudio.Reward();
                     claimed = true;
                     information.text = response.alreadyClaimed ? "TODAY'S REWARD COLLECTED" : "COLLECTED: " + response.amount + " " + (response.reward == "GD" ? "GOLD" : response.reward == "DM" ? "DIAMONDS" : "ENERGY");
                     if (playerStats != null) playerStats.Refresh();
                 }
                 else
                 {
+                    UIAudio.Error();
                     information.text = string.IsNullOrEmpty(response.message) ? "Could not collect reward." : response.message;
                     if (response.uncertain) { uncertain = true; busy = false; UpdateButton(); return; }
                 }
@@ -111,6 +113,7 @@ public class DailyLoginPopup : MonoBehaviour
 
     void ClaimUncertain()
     {
+        UIAudio.Error();
         information.text = "Could not confirm reward. Check your balance or contact support.";
         uncertain = true;
         busy = false;

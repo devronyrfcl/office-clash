@@ -141,13 +141,14 @@ public class MatchReturnToMenu : MonoBehaviour
     {
         if (returning) return;
         returning = true;
+        Lobby.PrepareMatchReturn();
         TouchInput.Reset();
         if (overlay != null) Destroy(overlay);
         var old = runner;
         try { if (old != null && old.IsRunning) await old.Shutdown(); }
         catch (Exception e) { Debug.LogWarning("Match shutdown: " + e.Message); }
         if (old != null) Destroy(old.gameObject);
-        if (SceneManager.GetActiveScene().path == OfficeScene)
+        if (SceneManager.GetActiveScene().path != MenuScene)
             SceneManager.LoadScene(MenuScene, LoadSceneMode.Single);
     }
 

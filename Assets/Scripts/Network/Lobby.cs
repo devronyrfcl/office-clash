@@ -7,6 +7,13 @@ using UnityEngine.UI;
 
 public class Lobby : MonoBehaviour
 {
+    static bool returningFromMatch;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetMatchReturn() { returningFromMatch = false; }
+
+    public static void PrepareMatchReturn() { returningFromMatch = true; }
+
     [Header("Screens")]
     [SerializeField] GameObject title;
     [SerializeField] RectTransform titleImage;
@@ -91,6 +98,27 @@ public class Lobby : MonoBehaviour
         notification.SetActive(false);
         loadingBar.gameObject.SetActive(false);
         firstScreen.SetActive(false);
+        if (returningFromMatch)
+        {
+            returningFromMatch = false;
+            titleImage.localScale = Vector3.one;
+            pressToStart.gameObject.SetActive(false);
+            if (PlayFabClientAPI.IsClientLoggedIn())
+            {
+                savedLoginState = SavedLoginState.SignedIn;
+                CharacterSelection.Refresh();
+                MatchRewards.RetryPending();
+                ShowLobby(false);
+            }
+            else
+            {
+                savedLoginState = SavedLoginState.Failed;
+                savedLoginError = "Your session ended. Please sign in again.";
+                loginPanel.SetActive(true);
+                Notify("Sign-in needed", savedLoginError);
+            }
+            return;
+        }
         titleImage.localScale = Vector3.zero;
         SetX(termsButton, -720f);
         SetX(privacyButton, 500f);
@@ -313,6 +341,7 @@ public class Lobby : MonoBehaviour
 
     void AuthenticationFailed(PlayFabError error)
     {
+        UIAudio.Error();
         if (this == null) return;
         busy = false;
         signupButton.interactable = true;
@@ -337,15 +366,24 @@ public class Lobby : MonoBehaviour
         // PlayFab has already authenticated; this is a visual transition, not network progress.
         sequence = DOTween.Sequence().SetUpdate(true).SetLink(gameObject)
             .Append(DOTween.To(() => loadingBar.value, value => { loadingBar.value = value; loadingText.text = Mathf.RoundToInt(value * 100f) + "%"; }, 1f, loadingDuration).SetEase(Ease.Linear))
-            .AppendCallback(() =>
-            {
-                lobbyScreen.SetActive(true);
-                title.SetActive(false);
-                busy = false;
-                signupButton.interactable = true;
-                loginButton.interactable = true;
-                var dailyPopup = GetComponent<DailyLoginPopup>();
-                if (dailyPopup != null) dailyPopup.CheckOnLogin();
-            });
+            .AppendCallback(() => ShowLobby(true));
+    }
+
+    void ShowLobby(bool checkDailyReward)
+    {
+        signupPanel.SetActive(false);
+        loginPanel.SetActive(false);
+        firstScreen.SetActive(false);
+        loadingBar.gameObject.SetActive(false);
+        title.SetActive(false);
+        lobbyScreen.SetActive(true);
+        busy = false;
+        signupButton.interactable = true;
+        loginButton.interactable = true;
+        if (checkDailyReward)
+        {
+            var dailyPopup = GetComponent<DailyLoginPopup>();
+            if (dailyPopup != null) dailyPopup.CheckOnLogin();
+        }
     }
 }
