@@ -11,6 +11,7 @@ public class PlayerHealth : NetworkBehaviour
     public static PlayerHealth Local { get; private set; }
 
     [SerializeField] int maxHealth = 100;
+    [SerializeField] int heavyHitSoundDamage = 20;
 
     //How long an eliminated body lies around before it is removed
     [SerializeField] float despawnDelay = 5f;
@@ -28,6 +29,8 @@ public class PlayerHealth : NetworkBehaviour
     [Networked] TickTimer despawnTimer { get; set; }
 
     NetworkPlayer networkPlayer;
+    int previousRenderedHealth;
+    bool observedHealth;
 
     //Briefly protected from being knocked down again after getting up
     public bool IsInvulnerable => !invulnerableTimer.ExpiredOrNotRunning(Runner);
@@ -40,6 +43,7 @@ public class PlayerHealth : NetworkBehaviour
     public override void Spawned()
     {
         allPlayers.Add(this);
+        observedHealth = false;
 
         if (Object.HasInputAuthority)
             Local = this;
@@ -54,6 +58,15 @@ public class PlayerHealth : NetworkBehaviour
 
         if (Local == this)
             Local = null;
+    }
+
+    public override void Render()
+    {
+        if (Object == null || !Object.IsValid || !Object.HasInputAuthority) return;
+        int current = Health;
+        if (observedHealth && current < previousRenderedHealth) GameSettingsToggles.Vibrate();
+        previousRenderedHealth = current;
+        observedHealth = true;
     }
 
     public override void FixedUpdateNetwork()
@@ -81,6 +94,11 @@ public class PlayerHealth : NetworkBehaviour
 
         int previousHealth = Health;
         Health = Mathf.Max(0, Health - damage);
+        if (Health < previousHealth)
+        {
+            byte soundIndex = (byte)(damage >= heavyHitSoundDamage ? Random.Range(12, 22) : Random.Range(0, 12));
+            RPC_PlayHitSound(soundIndex, transform.position);
+        }
 
         if (clearAttacker || attacker != PlayerRef.None || attackerObject.IsValid)
         {
@@ -94,6 +112,25 @@ public class PlayerHealth : NetworkBehaviour
             Eliminate();
 
         return true;
+    }
+
+
+    [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
+    void RPC_PlayHitSound(byte soundIndex, Vector3 position)
+    {
+        if (AudioManager.Instance == null) return;
+        string sound;
+        if (soundIndex < 4)
+            sound = "punch_slap_whack_hit_" + (soundIndex + 1).ToString("00");
+        else if (soundIndex < 12)
+            sound = "punch_general_body_impact_" + (soundIndex - 3).ToString("00");
+        else
+            sound = "punch_low_deep_impact_" + (soundIndex - 11).ToString("00");
+
+        if (Object.HasInputAuthority && (networkPlayer == null || !networkPlayer.IsBot))
+            AudioManager.Instance.PlaySFX(sound);
+        else
+            AudioManager.Instance.PlaySFXAt(sound, position);
     }
 
     [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]

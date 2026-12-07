@@ -8836,7 +8836,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 1, g: 1, b: 1, a: 0.5}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -29370,7 +29370,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: b1f42bbbfffc44202b66381ab8b622ee, type: 3}
+  m_Sprite: {fileID: 21300000, guid: eb165af05aa2e4ab2bcad217611774b8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -108904,6 +108904,7 @@ GameObject:
   - component: {fileID: 424921614}
   - component: {fileID: 424921616}
   - component: {fileID: 424921615}
+  - component: {fileID: 424921617}
   m_Layer: 5
   m_Name: Toggle
   m_TagString: Untagged
@@ -108944,7 +108945,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 1, g: 1, b: 1, a: 0.5}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -108969,6 +108970,50 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 424921613}
   m_CullTransparentMesh: 0
+--- !u!114 &424921617
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 424921613}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+  m_Navigation:
+    m_Mode: 3
+    m_WrapAround: 0
+    m_SelectOnUp: {fileID: 0}
+    m_SelectOnDown: {fileID: 0}
+    m_SelectOnLeft: {fileID: 0}
+    m_SelectOnRight: {fileID: 0}
+  m_Transition: 0
+  m_Colors:
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
+    m_HighlightedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_PressedColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 1}
+    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
+    m_ColorMultiplier: 1
+    m_FadeDuration: 0.1
+  m_SpriteState:
+    m_HighlightedSprite: {fileID: 0}
+    m_PressedSprite: {fileID: 0}
+    m_SelectedSprite: {fileID: 0}
+    m_DisabledSprite: {fileID: 0}
+  m_AnimationTriggers:
+    m_NormalTrigger: Normal
+    m_HighlightedTrigger: Highlighted
+    m_PressedTrigger: Pressed
+    m_SelectedTrigger: Selected
+    m_DisabledTrigger: Disabled
+  m_Interactable: 0
+  m_TargetGraphic: {fileID: 424921615}
+  m_OnClick:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!1 &425314734
 GameObject:
   m_ObjectHideFlags: 0
@@ -145823,7 +145868,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Push Alarm
+  m_text: Push Alarm (unavailable)
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c1482dbce654844b9ba1c753cbea5d80, type: 2}
   m_sharedMaterial: {fileID: 7374927986402738804, guid: c1482dbce654844b9ba1c753cbea5d80,
@@ -154614,110 +154659,222 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 947f13dcef61347468652356935cacb6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AudioManager
-  musicSounds: []
+  musicSounds:
+  - name: 
+    clip: {fileID: 0}
+  - name: BGM_MainMenu
+    clip: {fileID: 8300000, guid: 2f43d40a28a9ae447a8e18fb6cd4ab1d, type: 3}
+  - name: BGM_Office
+    clip: {fileID: 8300000, guid: aba1a408a5e3ef841a0dfa164cfd5e33, type: 3}
   sfxSounds:
-  - name: DM-CGS-01
-    clip: {fileID: 8300000, guid: 32d4b1811dda14a6cb9e059ee8ad17d2, type: 3}
-  - name: DM-CGS-02
-    clip: {fileID: 8300000, guid: dc6614beca09347ec9b258f12d154bdd, type: 3}
-  - name: DM-CGS-03
-    clip: {fileID: 8300000, guid: 19f89c6e740e7447f9e12a8310d3e973, type: 3}
-  - name: DM-CGS-04
-    clip: {fileID: 8300000, guid: c5e2a73ad4706440f93bf05df0b465fe, type: 3}
-  - name: DM-CGS-05
-    clip: {fileID: 8300000, guid: b99da9a57308d4ba1bee1cf1d9038376, type: 3}
-  - name: DM-CGS-06
-    clip: {fileID: 8300000, guid: a235d590ef2a04d1b85b61ef4c21337c, type: 3}
-  - name: DM-CGS-07
-    clip: {fileID: 8300000, guid: 2c5292ba5cf254919a6b9e2b18e04f49, type: 3}
-  - name: DM-CGS-08
-    clip: {fileID: 8300000, guid: 4e1ff8faed12a475eba9be0e46072269, type: 3}
-  - name: DM-CGS-09
-    clip: {fileID: 8300000, guid: ff5f85da24bc943d1abdc5760a22bc81, type: 3}
-  - name: DM-CGS-10
-    clip: {fileID: 8300000, guid: cabfae866cab347928b74b7d0ca6bfa9, type: 3}
-  - name: DM-CGS-11
-    clip: {fileID: 8300000, guid: a0010a1a0c474473b81729eb770c485f, type: 3}
-  - name: DM-CGS-12
-    clip: {fileID: 8300000, guid: 7478151cf36724a7dada558f746c3633, type: 3}
-  - name: DM-CGS-13
-    clip: {fileID: 8300000, guid: 72127805eb2bc4e7fbf2e02eca266cfa, type: 3}
-  - name: DM-CGS-14
-    clip: {fileID: 8300000, guid: b6428d4edb06344ba829da4edd9967c1, type: 3}
-  - name: DM-CGS-15
-    clip: {fileID: 8300000, guid: 0c008ee3ee72a4362a35be25fa5de043, type: 3}
-  - name: DM-CGS-16
-    clip: {fileID: 8300000, guid: 724131bc8a7f34041bb9f1701f0cb58d, type: 3}
-  - name: DM-CGS-17
-    clip: {fileID: 8300000, guid: b9eff218e132a4e76be78840eca96fb2, type: 3}
-  - name: DM-CGS-18
-    clip: {fileID: 8300000, guid: 2667a0a008b044e218b63df62e2be749, type: 3}
-  - name: DM-CGS-19
-    clip: {fileID: 8300000, guid: 81652031b64c342cc8dbc59c138d77c5, type: 3}
-  - name: DM-CGS-20
-    clip: {fileID: 8300000, guid: 6e8772b49f34d402a90016ed445d8a2f, type: 3}
-  - name: DM-CGS-21
-    clip: {fileID: 8300000, guid: ffb159a21c8a04135a5616979c828fab, type: 3}
-  - name: DM-CGS-22
-    clip: {fileID: 8300000, guid: d8d04c6f80a1140db85ede568dab1f51, type: 3}
-  - name: DM-CGS-23
-    clip: {fileID: 8300000, guid: a0ca8964c08d54c5dbebf245bdc474ca, type: 3}
-  - name: DM-CGS-24
-    clip: {fileID: 8300000, guid: 657578e4be6b64dbf9b09deada272e55, type: 3}
-  - name: DM-CGS-25
-    clip: {fileID: 8300000, guid: 5fdb13d3756c84fecac96f5a2d124370, type: 3}
-  - name: DM-CGS-26
-    clip: {fileID: 8300000, guid: 7bd6b897eb5ca4b7d88a205c4a51640c, type: 3}
-  - name: DM-CGS-27
-    clip: {fileID: 8300000, guid: 5039414d94a6e4e70a5ab9e8833e992a, type: 3}
-  - name: DM-CGS-28
-    clip: {fileID: 8300000, guid: 79180f511d89441b9aa23ccae1992fe0, type: 3}
-  - name: DM-CGS-29
-    clip: {fileID: 8300000, guid: 80e397195ea2940b69ee7bdbded856a5, type: 3}
-  - name: DM-CGS-30
-    clip: {fileID: 8300000, guid: 130a177e727814a2ea78a886ab72213d, type: 3}
-  - name: DM-CGS-31
-    clip: {fileID: 8300000, guid: cf6c0e7fbef9449c98a0cdb5ea0c4d9f, type: 3}
-  - name: DM-CGS-32
-    clip: {fileID: 8300000, guid: 29bde6326b4c34ad8a12da475f79b50a, type: 3}
-  - name: DM-CGS-33
-    clip: {fileID: 8300000, guid: 35fbad8cdde724f11ba6481f1e64af71, type: 3}
-  - name: DM-CGS-34
-    clip: {fileID: 8300000, guid: 881e3f52c86c94f26a60718d35627cd8, type: 3}
-  - name: DM-CGS-35
-    clip: {fileID: 8300000, guid: 89e6bc608da7b47d4914f3d9c2484e48, type: 3}
-  - name: DM-CGS-36
-    clip: {fileID: 8300000, guid: df729d213c4be44a9b55cd109f5cd4f9, type: 3}
-  - name: DM-CGS-37
-    clip: {fileID: 8300000, guid: a931da70ee74947d5a047de583170ade, type: 3}
-  - name: DM-CGS-38
-    clip: {fileID: 8300000, guid: 84e427d6b66ab4066b6a4dcd0ce819ee, type: 3}
-  - name: DM-CGS-39
-    clip: {fileID: 8300000, guid: 3becec1909f194046945d85ac1077772, type: 3}
-  - name: DM-CGS-40
-    clip: {fileID: 8300000, guid: 0994c12e202f342459a4212e7287f7e8, type: 3}
-  - name: DM-CGS-41
-    clip: {fileID: 8300000, guid: 7e9ee6dc04a5d40d1a5dfc4beb9865e7, type: 3}
-  - name: DM-CGS-42
-    clip: {fileID: 8300000, guid: 38a17a92b9d9748c6a1e67972041b833, type: 3}
-  - name: DM-CGS-43
-    clip: {fileID: 8300000, guid: 4b4dd7245f6104c8c8eb07ccf6b386ed, type: 3}
-  - name: DM-CGS-44
-    clip: {fileID: 8300000, guid: b43d102aac6b145468dcaa94a5cccae1, type: 3}
-  - name: DM-CGS-45
-    clip: {fileID: 8300000, guid: 52320e590bf774734a288886eba557ba, type: 3}
-  - name: DM-CGS-46
-    clip: {fileID: 8300000, guid: fe0b1f9aeb45b41b089175aeeabd5d95, type: 3}
-  - name: DM-CGS-47
-    clip: {fileID: 8300000, guid: d46323e22e74e46baa241cbf48c85671, type: 3}
-  - name: DM-CGS-48
-    clip: {fileID: 8300000, guid: 7e26c9daf4c32483b9c2790e662d3f1b, type: 3}
-  - name: DM-CGS-49
-    clip: {fileID: 8300000, guid: 7bef0064f8567430cac22499c6b93d4f, type: 3}
-  - name: DM-CGS-50
-    clip: {fileID: 8300000, guid: 79e6baad2fd414b82a6d49ce1568d2e5, type: 3}
+  - name: footstep_concrete_1
+    clip: {fileID: 8300000, guid: 01e53c3f9df5af74e94030f336e5908d, type: 3}
+  - name: footstep_concrete_2
+    clip: {fileID: 8300000, guid: 47b43bcb8f276624aa937d7406945c4b, type: 3}
+  - name: footstep_concrete_3
+    clip: {fileID: 8300000, guid: 7344d419bbeecb0468a15407736f264e, type: 3}
+  - name: footstep_concrete_4
+    clip: {fileID: 8300000, guid: 4910d625f4c9c0243b9fdea92c00cc97, type: 3}
+  - name: footstep_concrete_5
+    clip: {fileID: 8300000, guid: fc763e28bd97175428520c8bad8623b0, type: 3}
+  - name: footstep_concrete_6
+    clip: {fileID: 8300000, guid: 734656bfa32c1e5418cd6af4acab8cd4, type: 3}
+  - name: footstep_concrete_7
+    clip: {fileID: 8300000, guid: 6f7d890335a5c3d459829971ef193d24, type: 3}
+  - name: footstep_concrete_8
+    clip: {fileID: 8300000, guid: 9f0649b4454f99342b4c554e4eeffc05, type: 3}
+  - name: footstep_concrete_9
+    clip: {fileID: 8300000, guid: 5d585be2cb666ab45b56445211f9efe3, type: 3}
+  - name: footstep_concrete_10
+    clip: {fileID: 8300000, guid: a799926109b670146b0d95ca20089f7c, type: 3}
+  - name: footstep_concrete_11
+    clip: {fileID: 8300000, guid: 81ebdc2ac0ebfaa4a8ffdfb02aadfef5, type: 3}
+  - name: foley_object_grab_pickup_1
+    clip: {fileID: 8300000, guid: d61dad2ba4732244a8a77456d0cf31b9, type: 3}
+  - name: foley_object_grab_pickup_2
+    clip: {fileID: 8300000, guid: a90af5b465c8d0c468c926087c3050ce, type: 3}
+  - name: foley_object_grab_pickup_3
+    clip: {fileID: 8300000, guid: 47bc9b03941a33e42a6df500507cfb08, type: 3}
+  - name: foley_object_grab_pickup_4
+    clip: {fileID: 8300000, guid: 17e3fe04a06c3264d8e10f02f57d510f, type: 3}
+  - name: foley_object_grab_pickup_5
+    clip: {fileID: 8300000, guid: 54a82306ed44af9478e4e95097728b26, type: 3}
+  - name: whoosh_object_pass_large_to_left_01
+    clip: {fileID: 8300000, guid: 366d2495329d68c41baef78a7fd92148, type: 3}
+  - name: whoosh_object_pass_large_to_right_01
+    clip: {fileID: 8300000, guid: d3f93f09360821e42888ff33831db409, type: 3}
+  - name: whoosh_swish_high_big_01
+    clip: {fileID: 8300000, guid: 63b2fb57cfa12054698d3604b978dd65, type: 3}
+  - name: whoosh_swish_high_big_02
+    clip: {fileID: 8300000, guid: ac37736f7369a30448c52aef90eaf31b, type: 3}
+  - name: whoosh_swish_high_big_03
+    clip: {fileID: 8300000, guid: da56e29ccc7c4c0438bd4fe1a7a0de7e, type: 3}
+  - name: whoosh_swish_high_big_04
+    clip: {fileID: 8300000, guid: 3f3e9199b300ff042825ec70d4066bed, type: 3}
+  - name: whoosh_swish_high_big_05
+    clip: {fileID: 8300000, guid: 875b692c69c7d2d41b736a465f939e65, type: 3}
+  - name: whoosh_swish_high_fast_01
+    clip: {fileID: 8300000, guid: 9215ee20d6ba7e24280d4998a3c547c2, type: 3}
+  - name: whoosh_swish_high_fast_02
+    clip: {fileID: 8300000, guid: 489e14b43e29154498c3fcba086ee38b, type: 3}
+  - name: whoosh_swish_high_fast_03
+    clip: {fileID: 8300000, guid: 2863f3f8b3b564b4aa2285da62632fe3, type: 3}
+  - name: whoosh_swish_high_fast_04
+    clip: {fileID: 8300000, guid: bd5ecae323170e647a95ca7b09f2f77b, type: 3}
+  - name: whoosh_swish_med_01
+    clip: {fileID: 8300000, guid: a9ff374e67717f944a90ac4b78e528f7, type: 3}
+  - name: whoosh_swish_med_02
+    clip: {fileID: 8300000, guid: 5790defc671c0f84cb7f7e3c87c2d586, type: 3}
+  - name: whoosh_swish_med_03
+    clip: {fileID: 8300000, guid: a2befab8371d93d4b91f35fec5483ae1, type: 3}
+  - name: whoosh_swish_med_04
+    clip: {fileID: 8300000, guid: 079d40c7195531b41a4a938bf6390ad8, type: 3}
+  - name: whoosh_swish_med_05
+    clip: {fileID: 8300000, guid: d0f9b49e52ea7f74f9f552036de693d9, type: 3}
+  - name: whoosh_swish_med_fast_01
+    clip: {fileID: 8300000, guid: 358eff9876cbd49479f61ab8a9be285d, type: 3}
+  - name: whoosh_swish_med_fast_02
+    clip: {fileID: 8300000, guid: 0b21a78e9d829e24da32ab092a2210c8, type: 3}
+  - name: whoosh_swish_med_fast_03
+    clip: {fileID: 8300000, guid: 207b2189bb5f8de45bcbbcd735985994, type: 3}
+  - name: whoosh_swish_med_fast_04
+    clip: {fileID: 8300000, guid: 53abf43baf343034b8cdaf146b780d64, type: 3}
+  - name: whoosh_swish_small_01
+    clip: {fileID: 8300000, guid: 58a1a4c2f82fb324e8aae900c10223ea, type: 3}
+  - name: whoosh_swish_small_02
+    clip: {fileID: 8300000, guid: 9f4226e3547e59d4db2a20a12f458793, type: 3}
+  - name: whoosh_swish_small_03
+    clip: {fileID: 8300000, guid: 0ac4740e827f96e49ac694471f98e6af, type: 3}
+  - name: whoosh_swish_small_04
+    clip: {fileID: 8300000, guid: b5c092c19b38b034e804d3e497755b5b, type: 3}
+  - name: whoosh_swish_small_05
+    clip: {fileID: 8300000, guid: 35d6d4cb0e1ecb2498c96e9bad8bb499, type: 3}
+  - name: whoosh_swish_small_06
+    clip: {fileID: 8300000, guid: f416b59ea2e05b4489815acbabd3e71c, type: 3}
+  - name: whoosh_swish_small_07
+    clip: {fileID: 8300000, guid: 7ba98a53dcce77f42bbb2bdc90be1fd7, type: 3}
+  - name: whoosh_swish_small_08
+    clip: {fileID: 8300000, guid: 503edb6998bec7b4495097537816fdd5, type: 3}
+  - name: whoosh_swish_small_09
+    clip: {fileID: 8300000, guid: 3ed4318ab51fb7143a762cb8b4a3644e, type: 3}
+  - name: whoosh_swish_small_10
+    clip: {fileID: 8300000, guid: 1269ecdbb53513640a99f66f5f16b4d9, type: 3}
+  - name: whoosh_swish_small_11
+    clip: {fileID: 8300000, guid: 450452c93233b4546941d769a3c76eba, type: 3}
+  - name: whoosh_swish_small_12
+    clip: {fileID: 8300000, guid: f04a241f4887fee46bddfef36f7cc008, type: 3}
+  - name: whoosh_swish_small_13
+    clip: {fileID: 8300000, guid: 266d343ee7c539f4eba64e3081829711, type: 3}
+  - name: whoosh_swish_small_14
+    clip: {fileID: 8300000, guid: b4ce3e562257a514fbba85fdad58988e, type: 3}
+  - name: whoosh_swish_small_15
+    clip: {fileID: 8300000, guid: 6d27fa51395cdf240bd9f64e0a92125c, type: 3}
+  - name: whoosh_swish_small_16
+    clip: {fileID: 8300000, guid: 58cab6beb796f6a48ae7eb5f6318bc47, type: 3}
+  - name: whoosh_swish_small_17
+    clip: {fileID: 8300000, guid: 8a72bbcfba1b6304dba062fe34a05a02, type: 3}
+  - name: whoosh_swish_small_18
+    clip: {fileID: 8300000, guid: a7abcdb550795ac46a885f060cb82be8, type: 3}
+  - name: whoosh_swish_small_19
+    clip: {fileID: 8300000, guid: eeeb70cf549383c429ab7cfd50493fbf, type: 3}
+  - name: whoosh_swish_small_20
+    clip: {fileID: 8300000, guid: 76d4f7c60ed35354f890ec00c97464ec, type: 3}
+  - name: whoosh_swish_small_harsh_01
+    clip: {fileID: 8300000, guid: ccf996a0f224bf645b45e3e9077b046b, type: 3}
+  - name: whoosh_swish_small_harsh_02
+    clip: {fileID: 8300000, guid: 03e4b3653f3a6724b909f3c2f282658a, type: 3}
+  - name: whoosh_swish_small_harsh_03
+    clip: {fileID: 8300000, guid: f5fdf61c96df0034493dc8c08e9903fe, type: 3}
+  - name: whoosh_swish_small_harsh_04
+    clip: {fileID: 8300000, guid: b6647f1615c94404aa54feee421cd7f6, type: 3}
+  - name: whoosh_swish_small_harsh_05
+    clip: {fileID: 8300000, guid: f9e4454de30c6a34d95cce2ce8a42eb5, type: 3}
+  - name: punch_general_body_impact_01
+    clip: {fileID: 8300000, guid: 1fd1d29b04c21664cb86eb45523749f7, type: 3}
+  - name: punch_general_body_impact_02
+    clip: {fileID: 8300000, guid: e5edfb30cd388d3439c8a09755dd3856, type: 3}
+  - name: punch_general_body_impact_03
+    clip: {fileID: 8300000, guid: b4ab2d6bd1b8d054d9ba67addac61003, type: 3}
+  - name: punch_general_body_impact_04
+    clip: {fileID: 8300000, guid: d505f99c638b6d3438362048033b6de6, type: 3}
+  - name: punch_general_body_impact_05
+    clip: {fileID: 8300000, guid: 30f61e455c5d97a48972acc82e2dec30, type: 3}
+  - name: punch_general_body_impact_06
+    clip: {fileID: 8300000, guid: 039d5ab01f18f8548bc7374c971dd110, type: 3}
+  - name: punch_general_body_impact_07
+    clip: {fileID: 8300000, guid: be94f826433c60941950890a70cb3ae8, type: 3}
+  - name: punch_general_body_impact_08
+    clip: {fileID: 8300000, guid: 376d59b464f4d5341b64c002d7e83897, type: 3}
+  - name: punch_low_deep_impact_01
+    clip: {fileID: 8300000, guid: 6005fb318b649fb4d98ff263d2aa1f69, type: 3}
+  - name: punch_low_deep_impact_02
+    clip: {fileID: 8300000, guid: e6ed2b055cb54b5459152b9cd789b924, type: 3}
+  - name: punch_low_deep_impact_03
+    clip: {fileID: 8300000, guid: cd4856af853f8234685826881a632e63, type: 3}
+  - name: punch_low_deep_impact_04
+    clip: {fileID: 8300000, guid: ff870bda18bffb8469ebae7a0797e465, type: 3}
+  - name: punch_low_deep_impact_05
+    clip: {fileID: 8300000, guid: a8c702ddfbba1544baba6782b925c6b5, type: 3}
+  - name: punch_low_deep_impact_06
+    clip: {fileID: 8300000, guid: f8e6dec75c5cd374ba446b2e456899a9, type: 3}
+  - name: punch_low_deep_impact_07
+    clip: {fileID: 8300000, guid: 70dd4101817336f48852282df294fa75, type: 3}
+  - name: punch_low_deep_impact_08
+    clip: {fileID: 8300000, guid: e578f255692d85342b2aa77cba1fa055, type: 3}
+  - name: punch_low_deep_impact_09
+    clip: {fileID: 8300000, guid: 5b1227fe295ba3a45920bb9e0216afae, type: 3}
+  - name: punch_low_deep_impact_10
+    clip: {fileID: 8300000, guid: 6b260d8219f470844a2eaec8042dda6a, type: 3}
+  - name: punch_slap_whack_hit_01
+    clip: {fileID: 8300000, guid: c668fcba73559f444a3071aaa3962092, type: 3}
+  - name: punch_slap_whack_hit_02
+    clip: {fileID: 8300000, guid: b1327e21cab2de24c8cac70a4f45c09c, type: 3}
+  - name: punch_slap_whack_hit_03
+    clip: {fileID: 8300000, guid: 806dceb13df26b34d91415fcdad9d67b, type: 3}
+  - name: punch_slap_whack_hit_04
+    clip: {fileID: 8300000, guid: 326b2a4a9ea589e41abe11cb3a5e5c6a, type: 3}
+  - name: foley_jump_movement_throw_01
+    clip: {fileID: 8300000, guid: 92ad3f4cee80c9f48988f4e864df5222, type: 3}
+  - name: foley_jump_movement_throw_02
+    clip: {fileID: 8300000, guid: f8c3f5056cc1ed748bc33f53ff9134f7, type: 3}
+  - name: foley_jump_movement_throw_03
+    clip: {fileID: 8300000, guid: 7e0cf0f8444dcbc4dbff560928eeb2b8, type: 3}
+  - name: foley_jump_movement_throw_04
+    clip: {fileID: 8300000, guid: cab30c2582c97cb4581c7c045c2c2008, type: 3}
+  - name: foley_jump_movement_throw_05
+    clip: {fileID: 8300000, guid: 1600856e6fc56034c9f423f784e7b491, type: 3}
+  - name: foley_jump_movement_throw_06
+    clip: {fileID: 8300000, guid: c9a47d6380445a945bb7c6c4d1c3440c, type: 3}
+  - name: foley_jump_movement_throw_07
+    clip: {fileID: 8300000, guid: 7fde2fd6c7b60ae448b565aaff68cda4, type: 3}
+  - name: foley_jump_movement_throw_08
+    clip: {fileID: 8300000, guid: 1c659fd7e00bcea408cb97f704af9cc6, type: 3}
+  - name: footstep_concrete_land_01
+    clip: {fileID: 8300000, guid: 01e53c3f9df5af74e94030f336e5908d, type: 3}
+  - name: footstep_concrete_land_02
+    clip: {fileID: 8300000, guid: 47b43bcb8f276624aa937d7406945c4b, type: 3}
+  - name: footstep_concrete_land_03
+    clip: {fileID: 8300000, guid: 7344d419bbeecb0468a15407736f264e, type: 3}
+  - name: footstep_concrete_land_04
+    clip: {fileID: 8300000, guid: 4910d625f4c9c0243b9fdea92c00cc97, type: 3}
+  - name: footstep_concrete_land_05
+    clip: {fileID: 8300000, guid: fc763e28bd97175428520c8bad8623b0, type: 3}
+  - name: footstep_concrete_land_06
+    clip: {fileID: 8300000, guid: 734656bfa32c1e5418cd6af4acab8cd4, type: 3}
+  - name: footstep_concrete_land_07
+    clip: {fileID: 8300000, guid: 6f7d890335a5c3d459829971ef193d24, type: 3}
+  - name: footstep_concrete_land_08
+    clip: {fileID: 8300000, guid: 9f0649b4454f99342b4c554e4eeffc05, type: 3}
+  - name: footstep_concrete_land_09
+    clip: {fileID: 8300000, guid: 5d585be2cb666ab45b56445211f9efe3, type: 3}
+  - name: footstep_concrete_land_10
+    clip: {fileID: 8300000, guid: a799926109b670146b0d95ca20089f7c, type: 3}
+  - name: footstep_concrete_land_11
+    clip: {fileID: 8300000, guid: 81ebdc2ac0ebfaa4a8ffdfb02aadfef5, type: 3}
   musicSource: {fileID: 1172517886}
   sfxSource: {fileID: 922315495}
+  worldSfxMinDistance: 5
+  worldSfxMaxDistance: 25
 --- !u!4 &673688541
 Transform:
   m_ObjectHideFlags: 0
@@ -156103,7 +156260,7 @@ MonoBehaviour:
   waitingText: {fileID: 858799169}
   officeScenePath: Assets/Scenes/Office.unity
   maxPlayers: 10
-  matchmakingWaitSeconds: 20
+  matchmakingWaitSeconds: 0
   usePlayFabPhotonAuthentication: 1
   useDedicatedServer: 0
   customMatchesEnabled: 0
@@ -318575,6 +318732,7 @@ GameObject:
   - component: {fileID: 1728298088}
   - component: {fileID: 1728298090}
   - component: {fileID: 1728298089}
+  - component: {fileID: 1728298091}
   m_Layer: 5
   m_Name: Toggle
   m_TagString: Untagged
@@ -318640,6 +318798,50 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1728298087}
   m_CullTransparentMesh: 0
+--- !u!114 &1728298091
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1728298087}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+  m_Navigation:
+    m_Mode: 3
+    m_WrapAround: 0
+    m_SelectOnUp: {fileID: 0}
+    m_SelectOnDown: {fileID: 0}
+    m_SelectOnLeft: {fileID: 0}
+    m_SelectOnRight: {fileID: 0}
+  m_Transition: 0
+  m_Colors:
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
+    m_HighlightedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_PressedColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 1}
+    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
+    m_ColorMultiplier: 1
+    m_FadeDuration: 0.1
+  m_SpriteState:
+    m_HighlightedSprite: {fileID: 0}
+    m_PressedSprite: {fileID: 0}
+    m_SelectedSprite: {fileID: 0}
+    m_DisabledSprite: {fileID: 0}
+  m_AnimationTriggers:
+    m_NormalTrigger: Normal
+    m_HighlightedTrigger: Highlighted
+    m_PressedTrigger: Pressed
+    m_SelectedTrigger: Selected
+    m_DisabledTrigger: Disabled
+  m_Interactable: 1
+  m_TargetGraphic: {fileID: 1728298089}
+  m_OnClick:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!1 &1729017010
 GameObject:
   m_ObjectHideFlags: 0
@@ -392850,6 +393052,7 @@ GameObject:
   - component: {fileID: 2091614823}
   - component: {fileID: 2091614822}
   - component: {fileID: 2091614824}
+  - component: {fileID: 2091614825}
   m_Layer: 5
   m_Name: Popup_Setting
   m_TagString: Untagged
@@ -392864,7 +393067,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2091614821}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 99cf42140c3104393ba145bec6abebb6, type: 3}
   m_Name: 
@@ -392906,6 +393109,26 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::VolumeSettings
   musicSlider: {fileID: 459406573}
   sfxSlider: {fileID: 1864480563}
+--- !u!114 &2091614825
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2091614821}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 417c23a04ae55488c89b8e1aa152c974, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameSettingsToggles
+  vibrationButton: {fileID: 1728298091}
+  vibrationBackground: {fileID: 1728298089}
+  vibrationHandle: {fileID: 1691208734}
+  backgroundOn: {fileID: 21300000, guid: 0363d21a84dc6491e831bae874edc6ad, type: 3}
+  backgroundOff: {fileID: 21300000, guid: a1e436d26683241d787e58854a040e63, type: 3}
+  handleOn: {fileID: 21300000, guid: c426b035919094016adb99e1349aa315, type: 3}
+  handleOff: {fileID: 21300000, guid: d1b1739b99fa046a78d969b1957e55bb, type: 3}
+  handleOffset: 43.1
 --- !u!1 &2094324549
 GameObject:
   m_ObjectHideFlags: 0

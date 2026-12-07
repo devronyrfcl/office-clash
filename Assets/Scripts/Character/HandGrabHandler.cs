@@ -7,15 +7,6 @@ public class HandGrabHandler : MonoBehaviour
     [Header("Grab")]
     [SerializeField] float grabRadius = 0.9f;
     [SerializeField] float maxGrabMass = 10f;
-    [SerializeField] float breakDistance = 2.5f;
-
-    [Header("Magnet")]
-    //How fast the object closes the distance to the hand, and how quickly its velocity follows that wish
-    [SerializeField] float pullGain = 10f;
-    [SerializeField] float pullResponse = 20f;
-    [SerializeField] float maxPullSpeed = 12f;
-    [SerializeField] float maxAcceleration = 150f;
-    [SerializeField] float angularDamping = 8f;
 
     [Header("Release")]
     //After letting go the object ignores our own body until it is this far away or this much time has passed
@@ -37,12 +28,7 @@ public class HandGrabHandler : MonoBehaviour
 
     Collider[] heldColliders;
     Vector3 localGripPoint;
-    bool largeHeldObject;
-
-    [Header("Held object physics")]
-    [Range(0f, 1f)] [SerializeField] float gravitySupport = 0.65f;
-    [Range(0f, 1f)] [SerializeField] float heldSpinDampingScale = 0.2f;
-    [Min(0f)] [SerializeField] float massResponsiveness = 0.12f;
+    ConfigurableJoint gripJoint;
 
     // Used to blend the held object towards a fixed point while throwing
     Vector3 anchorPosition;
@@ -82,6 +68,7 @@ public class HandGrabHandler : MonoBehaviour
 
     void OnDestroy()
     {
+        ClearGripJoint();
         if(heldBody != null)
             heldBodies.Remove(heldBody);
 
@@ -170,11 +157,8 @@ public class HandGrabHandler : MonoBehaviour
 
         if(grabbedItem != null)
             grabbedItem.ClearThrower();
-        largeHeldObject = (grabbedItem != null && grabbedItem.Data != null && grabbedItem.Data.itemClass != ItemClass.Small) || heldBody.mass >= 2f;
 
-        // Pull at the point nearest the hand rather than pinning the centre of mass.
-        // Ignore the carrier while held so collision impulses cannot push the
-        // ragdoll. The prop still collides with the world and other players.
+        // A world-space anchor keeps prop forces out of the player's ragdoll.
         Vector3 gripPoint = heldBody.worldCenterOfMass;
         float bestDistance = float.MaxValue;
         foreach (Collider candidate in heldColliders)
@@ -186,6 +170,15 @@ public class HandGrabHandler : MonoBehaviour
         }
         localGripPoint = heldBody.transform.InverseTransformPoint(gripPoint);
         SetIgnoreSelf(heldColliders, true);
+        gripJoint = heldBody.gameObject.AddComponent<ConfigurableJoint>();
+        gripJoint.autoConfigureConnectedAnchor = false;
+        gripJoint.anchor = localGripPoint;
+        gripJoint.connectedAnchor = gripPoint;
+        gripJoint.xMotion = gripJoint.yMotion = gripJoint.zMotion = ConfigurableJointMotion.Locked;
+        gripJoint.angularXMotion = gripJoint.angularYMotion = gripJoint.angularZMotion = ConfigurableJointMotion.Free;
+        gripJoint.breakForce = gripJoint.breakTorque = float.PositiveInfinity;
+        gripJoint.projectionMode = JointProjectionMode.PositionAndRotation;
+        gripJoint.projectionDistance = 0.02f;
 
         anchorBlend = 0f;
 
@@ -198,6 +191,7 @@ public class HandGrabHandler : MonoBehaviour
         if(!IsHolding)
             return;
 
+        ClearGripJoint();
         heldBodies.Remove(heldBody);
 
         // Avoid immediately colliding with the thrower while the item clears the body.
@@ -250,30 +244,16 @@ public class HandGrabHandler : MonoBehaviour
         if(!IsHolding)
             return;
 
-        Vector3 handPosition = transform.position;
+        if (gripJoint != null)
+            gripJoint.connectedAnchor = Vector3.Lerp(transform.position, anchorPosition, anchorBlend);
+    }
 
-        // The hand got dragged away from the object, for example stuck behind a wall
-        Vector3 gripPosition = heldBody.transform.TransformPoint(localGripPoint);
-        if(Vector3.Distance(handPosition, gripPosition) > breakDistance)
-        {
-            Release();
-            return;
-        }
-
-        Vector3 targetPosition = Vector3.Lerp(handPosition, anchorPosition, anchorBlend);
-
-        // A spring-like pull at the contact point creates torque as the object
-        // lags behind the hand. Heavy objects respond more slowly and retain weight.
-        Vector3 gripVelocity = heldBody.GetPointVelocity(gripPosition);
-        float response = pullResponse / (1f + Mathf.Max(0f, heldBody.mass) * massResponsiveness);
-        float pullSpeedLimit = largeHeldObject ? Mathf.Min(maxPullSpeed, 3f) : maxPullSpeed;
-        Vector3 desiredVelocity = Vector3.ClampMagnitude((targetPosition - gripPosition) * pullGain, pullSpeedLimit) + rigidbody3D.linearVelocity;
-        Vector3 acceleration = (desiredVelocity - gripVelocity) * response - Physics.gravity * gravitySupport;
-        float accelerationLimit = largeHeldObject ? Mathf.Min(maxAcceleration, 25f) : maxAcceleration;
-        acceleration = Vector3.ClampMagnitude(acceleration, accelerationLimit);
-        Vector3 force = acceleration * heldBody.mass;
-        heldBody.AddForceAtPosition(force, gripPosition, ForceMode.Force);
-        heldBody.AddTorque(-heldBody.angularVelocity * angularDamping * heldSpinDampingScale, ForceMode.Acceleration);
+    void ClearGripJoint()
+    {
+        if (gripJoint == null) return;
+        gripJoint.xMotion = gripJoint.yMotion = gripJoint.zMotion = ConfigurableJointMotion.Free;
+        Destroy(gripJoint);
+        gripJoint = null;
     }
 
     void UpdateReleasedBodies()

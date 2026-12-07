@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Audio;
 using UnityEngine.UI;
 
 public class VolumeSettings : MonoBehaviour
@@ -8,7 +9,10 @@ public class VolumeSettings : MonoBehaviour
 
     public const string MusicVolumeKey = "musicVolume";
     public const string SfxVolumeKey = "sfxVolume";
+    const string MusicParameter = "music";
+    const string SfxParameter = "sfx";
     const float DefaultVolume = 1f;
+    const float MuteDecibels = -80f;
 
     void OnEnable()
     {
@@ -29,6 +33,7 @@ public class VolumeSettings : MonoBehaviour
     {
         if (musicSlider != null) musicSlider.onValueChanged.RemoveListener(OnMusicChanged);
         if (sfxSlider != null) sfxSlider.onValueChanged.RemoveListener(OnSfxChanged);
+        PlayerPrefs.Save();
     }
 
     public void SetMusicVolume() { if (musicSlider != null) OnMusicChanged(musicSlider.value); }
@@ -38,21 +43,33 @@ public class VolumeSettings : MonoBehaviour
     void OnSfxChanged(float value) { SetVolume(SfxVolumeKey, value, false); }
 
     static float GetSaved(string key) => Mathf.Clamp01(PlayerPrefs.GetFloat(key, DefaultVolume));
+
     static void SetVolume(string key, float value, bool music)
     {
         value = Mathf.Clamp01(value);
         PlayerPrefs.SetFloat(key, value);
-        PlayerPrefs.Save();
         var manager = AudioManager.Instance;
         if (manager == null) return;
-        var source = music ? manager.musicSource : manager.sfxSource;
-        if (source != null) source.volume = value;
+        ApplyToSource(music ? manager.musicSource : manager.sfxSource,
+            music ? MusicParameter : SfxParameter, value);
+    }
+
+    static void ApplyToSource(AudioSource source, string parameter, float value)
+    {
+        if (source == null) return;
+        AudioMixerGroup group = source.outputAudioMixerGroup;
+        AudioMixer mixer = group != null ? group.audioMixer : null;
+        float decibels = value <= 0f ? MuteDecibels : Mathf.Max(MuteDecibels, 20f * Mathf.Log10(value));
+        if (mixer != null && mixer.SetFloat(parameter, decibels))
+            source.volume = 1f;
+        else
+            source.volume = value;
     }
 
     public static void ApplySavedVolumes(AudioManager manager)
     {
         if (manager == null) return;
-        if (manager.musicSource != null) manager.musicSource.volume = GetSaved(MusicVolumeKey);
-        if (manager.sfxSource != null) manager.sfxSource.volume = GetSaved(SfxVolumeKey);
+        ApplyToSource(manager.musicSource, MusicParameter, GetSaved(MusicVolumeKey));
+        ApplyToSource(manager.sfxSource, SfxParameter, GetSaved(SfxVolumeKey));
     }
 }

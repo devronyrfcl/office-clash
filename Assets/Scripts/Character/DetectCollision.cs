@@ -31,6 +31,9 @@ public class DetectCollision : MonoBehaviour
         if(!networkPlayer.HasStateAuthority)
             return;
 
+        if (collision.collider.GetComponentInParent<NetworkPlayer>() != null)
+            return;
+
         if(!collision.collider.CompareTag("CauseDamage"))
             return;
 

@@ -89,8 +89,20 @@ public class PlayerInventory : NetworkBehaviour
     //Something in reach that cannot be carried does nothing, so a full inventory never drops an item by accident
     public void GrabOrDrop()
     {
-        if (TryGrab() == GrabResult.NothingInReach)
+        var result = TryGrab();
+        if (result == GrabResult.NothingInReach)
             DropLast();
+        else if (result == GrabResult.Grabbed)
+            RPC_PlayPickupSound();
+    }
+
+    [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
+    void RPC_PlayPickupSound()
+    {
+        if (AudioManager.Instance == null) return;
+        string name = "foley_object_grab_pickup_" + Random.Range(1, 6);
+        if (Object.HasInputAuthority && networkPlayer != null && !networkPlayer.IsBot) AudioManager.Instance.PlaySFX(name);
+        else AudioManager.Instance.PlaySFXAt(name, transform.position);
     }
 
     enum GrabResult

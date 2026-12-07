@@ -69,10 +69,6 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
     [SerializeField] float throwPitch = 30f;
 
     [Header("Aim")]
-    //Without manual aim the throw turns towards the closest player in front of us
-    [SerializeField] bool autoAim = true;
-    [SerializeField] float autoAimAngle = 10f;
-    [SerializeField] float autoAimRange = 18f;
     [SerializeField] float aimTurnSpeed = 450f;
 
     //Arm swing, angles in degrees and times in seconds
@@ -98,7 +94,6 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
     [Networked] public NetworkBool IsBot { get; set; }
     [Networked] public int BotProfileSeed { get; set; }
     float botNextGrabTime;
-    float botNextShoveTime;
     public void SetAsBot()
     {
         IsBot = true;
@@ -218,6 +213,8 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
             // over a walkable surface while no longer rising.
             if (jumpNeedsLanding && jumpRearmDelay.Expired(Runner) && isGrounded && rigidbody3D.linearVelocity.y <= 0.05f)
             {
+                if (Object.HasStateAuthority && !IsEliminated)
+                    RPC_PlayJumpLandingSound(true, (byte)Random.Range(1, 12), transform.position);
                 jumpNeedsLanding = false;
                 jumpRearmDelay = TickTimer.None;
             }
@@ -277,6 +274,8 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
                     jumpNeedsLanding = true;
                     jumpRearmDelay = TickTimer.CreateFromSeconds(Runner, 0.2f);
                     rigidbody3D.AddForce(transform.up * 20f, ForceMode.Impulse);
+                    if (Object.HasStateAuthority)
+                        RPC_PlayJumpLandingSound(false, (byte)Random.Range(1, 9), transform.position);
                 }
             }
             else
@@ -339,9 +338,77 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
         }
     }
 
+
+    [Header("Footsteps")]
+    [SerializeField] float footstepInterval = 0.42f;
+    [SerializeField] float footstepMinSpeed = 0.15f;
+    float nextFootstepTime;
+    int previousFootstep;
+
+
+    [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
+    void RPC_PlayJumpLandingSound(bool landing, byte variation, Vector3 position)
+    {
+        if (AudioManager.Instance == null) return;
+        string sound = (landing ? "footstep_concrete_land_" : "foley_jump_movement_throw_") + variation.ToString("00");
+        if (Object.HasInputAuthority && !IsBot) AudioManager.Instance.PlaySFX(sound);
+        else AudioManager.Instance.PlaySFXAt(sound, position);
+        nextFootstepTime = Time.time + 0.2f;
+    }
+
+    void UpdateFootsteps()
+    {
+        if (Object == null || !Object.IsValid || isKnockedDown || IsEliminated || AudioManager.Instance == null)
+        {
+            nextFootstepTime = 0f;
+            return;
+        }
+
+        bool localPlayer = Object.HasInputAuthority && !IsBot;
+        bool grounded = isGrounded;
+        if (!Object.HasStateAuthority && !Object.HasInputAuthority)
+        {
+            grounded = false;
+            int hits = Physics.SphereCastNonAlloc(transform.position, 0.1f, Vector3.down, raycastHits, 0.5f, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits; i++)
+            {
+                Collider surface = raycastHits[i].collider;
+                if (surface == null || surface.transform.IsChildOf(transform) || Vector3.Dot(raycastHits[i].normal, Vector3.up) < 0.5f) continue;
+                grounded = true;
+                break;
+            }
+        }
+
+        bool moving;
+        if (localPlayer)
+        {
+            Vector2 input = TouchInput.Move.sqrMagnitude > 0.01f ? TouchInput.Move : moveInputVector;
+            Vector3 velocity = rigidbody3D != null ? rigidbody3D.linearVelocity : Vector3.zero;
+            moving = !MatchPauseMenu.IsOpen && input.sqrMagnitude >= 0.01f &&
+                new Vector2(velocity.x, velocity.z).magnitude >= footstepMinSpeed && !jumpNeedsLanding;
+        }
+        else moving = networkedMovementSpeed >= footstepMinSpeed * 0.4f;
+
+        if (!grounded || !moving)
+        {
+            nextFootstepTime = 0f;
+            return;
+        }
+
+        if (Time.time < nextFootstepTime) return;
+        int sound = previousFootstep == 0 ? Random.Range(1, 12) : Random.Range(1, 11);
+        if (sound >= previousFootstep && previousFootstep > 0) sound++;
+        previousFootstep = sound;
+        string name = "footstep_concrete_" + sound;
+        if (localPlayer) AudioManager.Instance.PlaySFX(name);
+        else AudioManager.Instance.PlaySFXAt(name, transform.position);
+        nextFootstepTime = Time.time + Mathf.Max(0.1f, footstepInterval);
+    }
+
     public override void Render()
     {
         animator.SetFloat("movementSpeed", networkedMovementSpeed);
+        UpdateFootsteps();
 
         bool isCarrying = playerInventory != null && playerInventory.HasHandItem && grabState != GrabState.Swinging;
 
@@ -434,12 +501,6 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
             input.aimInput = new Vector2(aim.x, -aim.z);
         }
         bool armed = playerInventory != null && playerInventory.HasHandItem;
-        // A nearby opponent can be shoved when no prop is available.
-        if (!armed && nearestOpponent <= 2.25f && Time.time >= botNextShoveTime)
-        {
-            botNextShoveTime = Time.time + 1.5f;
-            opponent.ApplyDamage(8f, PlayerRef.None, false, true, Object.Id);
-        }
         Vector3 destination = opponent.transform.position;
         if (!armed)
         {
@@ -618,8 +679,6 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
 
     //The button that started the current charge, the throw ends when it is released
     InputButton chargingButton = InputButton.Throw;
-    PlayerHealth lockedAimTarget;
-    Vector3 aimAssistStartForward;
 
     void UpdateGrab(NetworkButtons buttons, NetworkButtons pressedButtons)
     {
@@ -688,8 +747,6 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
             return;
 
         chargingButton = button;
-        aimAssistStartForward = GetFlatForward();
-        lockedAimTarget = autoAim ? FindClosestAimTarget(aimAssistStartForward) : null;
         heldHandIndex = (byte)hand;
         heldObjectId = playerInventory.GetHandItem(hand);
         throwCharge = 0f;
@@ -711,7 +768,6 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
         throwCharge = 0f;
         heldObjectId = default;
         throwAim = Vector2.zero;
-        lockedAimTarget = null;
     }
 
     Vector3 GetFlatForward()
@@ -734,50 +790,14 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
     void UpdateThrowAim()
     {
         Vector2 aim = Vector2.zero;
-
-        //Dragging away from the throw button aims. The axes are the same as for walking
-        if(lastAimInput.sqrMagnitude > 0.25f)
+        if (lastAimInput.sqrMagnitude > 0.25f)
             aim = new Vector2(lastAimInput.x, -lastAimInput.y).normalized;
-        else if (autoAim && lockedAimTarget != null && lockedAimTarget.Object != null &&
-                 lockedAimTarget.Object.IsValid && !lockedAimTarget.IsEliminated)
-        {
-            Vector3 toTarget = lockedAimTarget.transform.position - transform.position;
-            toTarget.y = 0f;
-            float distance = toTarget.magnitude;
-            // Keep the initially selected target only while it remains within
-            // the original 10-degree cone and range; do not switch targets.
-            if (distance >= 0.5f && distance <= autoAimRange && Vector3.Angle(aimAssistStartForward, toTarget) <= autoAimAngle)
-                aim = new Vector2(toTarget.x, toTarget.z).normalized;
-        }
 
         throwAim = aim;
+        if (aim == Vector2.zero || isKnockedDown) return;
 
-        if(aim == Vector2.zero || isKnockedDown)
-            return;
-
-        //Face the throw direction so the arm swings the right way
         Quaternion desiredRotation = Quaternion.LookRotation(new Vector3(aim.x, 0f, aim.y), transform.up);
-
         mainJoint.targetRotation = Quaternion.RotateTowards(mainJoint.targetRotation, desiredRotation, Runner.DeltaTime * aimTurnSpeed);
-    }
-
-    PlayerHealth FindClosestAimTarget(Vector3 forward)
-    {
-        PlayerHealth closest = null;
-        float closestDistance = float.MaxValue;
-        foreach (PlayerHealth other in PlayerHealth.All)
-        {
-            if (other == null || other.Object == null || !other.Object.IsValid || other.IsEliminated || other.Object == Object)
-                continue;
-            Vector3 toOther = other.transform.position - transform.position;
-            toOther.y = 0f;
-            float distance = toOther.magnitude;
-            if (distance < 0.5f || distance > autoAimRange || distance >= closestDistance || Vector3.Angle(forward, toOther) > autoAimAngle)
-                continue;
-            closest = other;
-            closestDistance = distance;
-        }
-        return closest;
     }
 
     Vector3 GetThrowVelocity(float charge)
@@ -837,6 +857,39 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
         hand.Arm.BeginSwing(swingSpring, swingDamper, swingMaxAngularVelocity);
     }
 
+
+    [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
+    void RPC_PlayThrowSound(byte itemSize, float charge)
+    {
+        if (AudioManager.Instance == null) return;
+        string name;
+        if ((ItemClass)itemSize == ItemClass.Big)
+        {
+            if (charge >= 0.65f && Random.Range(0, 2) == 0)
+                name = Random.Range(0, 2) == 0 ? "whoosh_object_pass_large_to_left_01" : "whoosh_object_pass_large_to_right_01";
+            else
+                name = "whoosh_swish_high_big_" + Random.Range(1, 6).ToString("00");
+        }
+        else if ((ItemClass)itemSize == ItemClass.Medium)
+        {
+            name = charge >= 0.55f
+                ? "whoosh_swish_med_fast_" + Random.Range(1, 5).ToString("00")
+                : "whoosh_swish_med_" + Random.Range(1, 6).ToString("00");
+        }
+        else if (charge >= 0.65f)
+        {
+            name = Random.Range(0, 2) == 0
+                ? "whoosh_swish_small_harsh_" + Random.Range(1, 6).ToString("00")
+                : "whoosh_swish_high_fast_" + Random.Range(1, 5).ToString("00");
+        }
+        else
+        {
+            name = "whoosh_swish_small_" + Random.Range(1, 21).ToString("00");
+        }
+        if (Object.HasInputAuthority && !IsBot) AudioManager.Instance.PlaySFX(name);
+        else AudioManager.Instance.PlaySFXAt(name, transform.position);
+    }
+
     void UpdateThrowSwing(float deltaTime)
     {
         HandGrabHandler hand = HeldHand;
@@ -868,7 +921,12 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
 
             Vector3 spin = Vector3.Cross(Vector3.up, GetFlatForward()) * -swingThrowVelocity.magnitude * 0.5f;
 
+            Rigidbody thrownBody = hand.HeldBody;
+            ThrowableItem thrownItem = thrownBody != null ? thrownBody.GetComponentInParent<ThrowableItem>() : null;
+            byte size = (byte)(thrownItem != null && thrownItem.Data != null ? thrownItem.Data.itemClass : ItemClass.Small);
+            bool playThrowSound = hand.IsHolding;
             hand.Throw(swingThrowVelocity, spin, throwCharge);
+            if (playThrowSound) RPC_PlayThrowSound(size, throwCharge);
         }
 
         if(swingTimer >= windupTime + swingTime + followThroughTime)

@@ -7,6 +7,92 @@ public class ItemSpawner : NetworkBehaviour
 {
     [SerializeField] NetworkObject[] itemPrefabs;
 
+
+    [Header("Automatic floor spawning")]
+    [SerializeField] bool useAutomaticFloorSpawning;
+    [SerializeField] int automaticItemCount = 20;
+    [SerializeField] Vector2 automaticAreaMin = new Vector2(-13.5f, -13.5f);
+    [SerializeField] Vector2 automaticAreaMax = new Vector2(13.5f, 13.5f);
+    [SerializeField] float floorProbeHeight = 8f;
+    [SerializeField] int positionAttempts = 50;
+    readonly List<AutoSlot> automaticSlots = new List<AutoSlot>();
+    class AutoSlot { public NetworkObject item; public Vector3 origin; public float respawnAt; }
+
+    void InitializeAutomaticSlots()
+    {
+        automaticSlots.Clear();
+        for (int i = 0; i < Mathf.Max(0, automaticItemCount); i++)
+            automaticSlots.Add(new AutoSlot());
+        foreach (var slot in automaticSlots) SpawnAutomatically(slot);
+    }
+
+    void UpdateAutomaticSlots()
+    {
+        foreach (var slot in automaticSlots)
+        {
+            if (slot.item != null)
+            {
+                if ((slot.item.transform.position - slot.origin).sqrMagnitude <= takenDistance * takenDistance)
+                    continue;
+                slot.item = null;
+                slot.respawnAt = Time.time + respawnDelay;
+            }
+            if (Time.time >= slot.respawnAt) SpawnAutomatically(slot);
+        }
+    }
+
+    void SpawnAutomatically(AutoSlot slot)
+    {
+        if (ThrowableItem.ActiveCount >= maxActiveItems) return;
+        NetworkObject prefab = PickPrefab(null);
+        if (prefab == null) { slot.respawnAt = Time.time + respawnDelay; return; }
+        var box = prefab.GetComponent<BoxCollider>();
+        if (box == null) { slot.respawnAt = Time.time + 1f; return; }
+        var scale = prefab.transform.localScale;
+        Vector3 center = Vector3.Scale(box.center, scale);
+        Vector3 size = Vector3.Scale(box.size, new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z)));
+        Quaternion rotation = Quaternion.Euler(0f, Random.Range(0, 4) * 90f, 0f);
+        for (int attempt = 0; attempt < positionAttempts; attempt++)
+        {
+            float x = Random.Range(automaticAreaMin.x, automaticAreaMax.x);
+            float z = Random.Range(automaticAreaMin.y, automaticAreaMax.y);
+            bool nearPlayerSpawn = false;
+            float clearance = 1.25f + Mathf.Max(size.x, size.z) * .5f;
+            for (int i = 0; i < SpawnPoint.Count; i++)
+            {
+                var playerSpawn = SpawnPoint.Get(i);
+                if (playerSpawn == null) continue;
+                Vector2 offset = new Vector2(x - playerSpawn.position.x, z - playerSpawn.position.z);
+                if (offset.sqrMagnitude < clearance * clearance) { nearPlayerSpawn = true; break; }
+            }
+            if (nearPlayerSpawn) continue;
+            var hits = Physics.RaycastAll(new Vector3(x, floorProbeHeight, z), Vector3.down, floorProbeHeight + 5f, ~0, QueryTriggerInteraction.Ignore);
+            RaycastHit floor = default;
+            bool found = false;
+            foreach (var hit in hits)
+            {
+                if (!hit.collider.name.StartsWith("Floor_") || hit.collider.transform.root.name != "Mnostva_Office_Level") continue;
+                if (!found || hit.point.y > floor.point.y) { floor = hit; found = true; }
+            }
+            if (!found) continue;
+            Vector3 position = new Vector3(x, floor.point.y + .03f + size.y * .5f - center.y, z);
+            Vector3 boxCenter = position + rotation * center;
+            var overlaps = Physics.OverlapBox(boxCenter, size * .5f + Vector3.one * .06f, rotation, ~0, QueryTriggerInteraction.Ignore);
+            bool blocked = false;
+            foreach (var overlap in overlaps)
+            {
+                if (overlap == floor.collider) continue;
+                blocked = true; break;
+            }
+            if (blocked) continue;
+            slot.item = Runner.Spawn(prefab, position, rotation);
+            slot.origin = position;
+            slot.respawnAt = -1f;
+            return;
+        }
+        slot.respawnAt = Time.time + 2f;
+    }
+
     [Header("Respawn")]
     //An item counts as taken when it is this far from its spawn point
     [SerializeField] float takenDistance = 1.5f;
@@ -33,6 +119,8 @@ public class ItemSpawner : NetworkBehaviour
         if(!HasStateAuthority)
             return;
 
+        if (useAutomaticFloorSpawning) { InitializeAutomaticSlots(); return; }
+
         //Fill every point once at the start
         foreach (ItemSpawnPoint point in ItemSpawnPoint.All)
             SpawnAt(GetSlot(point));
@@ -44,6 +132,7 @@ public class ItemSpawner : NetworkBehaviour
             return;
 
         RemoveLostItems();
+        if (useAutomaticFloorSpawning) { UpdateAutomaticSlots(); return; }
 
         foreach (ItemSpawnPoint point in ItemSpawnPoint.All)
         {
@@ -105,7 +194,7 @@ public class ItemSpawner : NetworkBehaviour
 
     NetworkObject PickPrefab(ItemSpawnPoint point)
     {
-        NetworkObject[] pool = point.AllowedPrefabs != null && point.AllowedPrefabs.Length > 0 ? point.AllowedPrefabs : itemPrefabs;
+        NetworkObject[] pool = point != null && point.AllowedPrefabs != null && point.AllowedPrefabs.Length > 0 ? point.AllowedPrefabs : itemPrefabs;
 
         if(pool == null || pool.Length == 0)
             return null;
