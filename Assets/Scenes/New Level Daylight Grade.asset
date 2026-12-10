@@ -18,10 +18,10 @@ MonoBehaviour:
     m_Value: 1
   threshold:
     m_OverrideState: 1
-    m_Value: 1.02
+    m_Value: 1.12
   intensity:
     m_OverrideState: 1
-    m_Value: 0.4
+    m_Value: 0.43
   scatter:
     m_OverrideState: 1
     m_Value: 0.57
@@ -198,10 +198,10 @@ MonoBehaviour:
   active: 1
   postExposure:
     m_OverrideState: 1
-    m_Value: 0.17
+    m_Value: 0.15
   contrast:
     m_OverrideState: 1
-    m_Value: 14
+    m_Value: 16
   colorFilter:
     m_OverrideState: 0
     m_Value: {r: 1, g: 1, b: 1, a: 1}
@@ -226,10 +226,10 @@ MonoBehaviour:
   active: 1
   shadows:
     m_OverrideState: 1
-    m_Value: {r: 0.45882353, g: 0.5137255, b: 0.6039216, a: 1}
+    m_Value: {r: 0.45882353, g: 0.5058824, b: 0.5921569, a: 1}
   highlights:
     m_OverrideState: 1
-    m_Value: {r: 0.5647059, g: 0.5176471, b: 0.45490196, a: 1}
+    m_Value: {r: 0.5176471, g: 0.5058824, b: 0.4862745, a: 1}
   balance:
     m_OverrideState: 1
-    m_Value: 8
+    m_Value: 4

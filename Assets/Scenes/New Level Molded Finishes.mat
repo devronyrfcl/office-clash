@@ -218,8 +218,8 @@ Material:
     - _BlendOp: 0
     - _BumpScale: 1
     - _ClearCoat: 1
-    - _ClearCoatMask: 0.88
-    - _ClearCoatSmoothness: 0.87
+    - _ClearCoatMask: 0.98
+    - _ClearCoatSmoothness: 0.82
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -347,8 +347,8 @@ Material:
     - _BlendOp: 0
     - _BumpScale: 1
     - _ClearCoat: 1
-    - _ClearCoatMask: 0.66
-    - _ClearCoatSmoothness: 0.81
+    - _ClearCoatMask: 0.98
+    - _ClearCoatSmoothness: 0.82
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -598,8 +598,8 @@ Material:
     - _BlendOp: 0
     - _BumpScale: 1
     - _ClearCoat: 1
-    - _ClearCoatMask: 0.66
-    - _ClearCoatSmoothness: 0.81
+    - _ClearCoatMask: 0.98
+    - _ClearCoatSmoothness: 0.82
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -727,8 +727,8 @@ Material:
     - _BlendOp: 0
     - _BumpScale: 1
     - _ClearCoat: 1
-    - _ClearCoatMask: 0.88
-    - _ClearCoatSmoothness: 0.87
+    - _ClearCoatMask: 0.98
+    - _ClearCoatSmoothness: 0.82
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -856,8 +856,8 @@ Material:
     - _BlendOp: 0
     - _BumpScale: 1
     - _ClearCoat: 1
-    - _ClearCoatMask: 0.88
-    - _ClearCoatSmoothness: 0.87
+    - _ClearCoatMask: 0.98
+    - _ClearCoatSmoothness: 0.82
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -985,8 +985,8 @@ Material:
     - _BlendOp: 0
     - _BumpScale: 1
     - _ClearCoat: 1
-    - _ClearCoatMask: 0.88
-    - _ClearCoatSmoothness: 0.87
+    - _ClearCoatMask: 0.98
+    - _ClearCoatSmoothness: 0.82
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -1123,8 +1123,8 @@ Material:
     - _BlendOp: 0
     - _BumpScale: 1
     - _ClearCoat: 1
-    - _ClearCoatMask: 0.72
-    - _ClearCoatSmoothness: 0.81
+    - _ClearCoatMask: 0.98
+    - _ClearCoatSmoothness: 0.82
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -1248,8 +1248,8 @@ Material:
     - _BlendOp: 0
     - _BumpScale: 1
     - _ClearCoat: 1
-    - _ClearCoatMask: 0.66
-    - _ClearCoatSmoothness: 0.81
+    - _ClearCoatMask: 0.98
+    - _ClearCoatSmoothness: 0.82
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -1377,8 +1377,8 @@ Material:
     - _BlendOp: 0
     - _BumpScale: 1
     - _ClearCoat: 1
-    - _ClearCoatMask: 0.88
-    - _ClearCoatSmoothness: 0.87
+    - _ClearCoatMask: 0.98
+    - _ClearCoatSmoothness: 0.82
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -1750,8 +1750,8 @@ Material:
     - _BlendOp: 0
     - _BumpScale: 1
     - _ClearCoat: 1
-    - _ClearCoatMask: 0.66
-    - _ClearCoatSmoothness: 0.81
+    - _ClearCoatMask: 0.98
+    - _ClearCoatSmoothness: 0.82
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -1875,8 +1875,8 @@ Material:
     - _BlendOp: 0
     - _BumpScale: 1
     - _ClearCoat: 1
-    - _ClearCoatMask: 0.73
-    - _ClearCoatSmoothness: 0.81
+    - _ClearCoatMask: 0.98
+    - _ClearCoatSmoothness: 0.82
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -2000,8 +2000,8 @@ Material:
     - _BlendOp: 0
     - _BumpScale: 1
     - _ClearCoat: 1
-    - _ClearCoatMask: 0.88
-    - _ClearCoatSmoothness: 0.87
+    - _ClearCoatMask: 0.98
+    - _ClearCoatSmoothness: 0.82
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -2129,8 +2129,8 @@ Material:
     - _BlendOp: 0
     - _BumpScale: 1
     - _ClearCoat: 1
-    - _ClearCoatMask: 0.88
-    - _ClearCoatSmoothness: 0.87
+    - _ClearCoatMask: 0.98
+    - _ClearCoatSmoothness: 0.82
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -2258,8 +2258,8 @@ Material:
     - _BlendOp: 0
     - _BumpScale: 1
     - _ClearCoat: 1
-    - _ClearCoatMask: 0.46
-    - _ClearCoatSmoothness: 0.73
+    - _ClearCoatMask: 0.57
+    - _ClearCoatSmoothness: 0.77
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -2387,8 +2387,8 @@ Material:
     - _BlendOp: 0
     - _BumpScale: 1
     - _ClearCoat: 1
-    - _ClearCoatMask: 0.66
-    - _ClearCoatSmoothness: 0.81
+    - _ClearCoatMask: 0.98
+    - _ClearCoatSmoothness: 0.82
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -2765,8 +2765,8 @@ Material:
     - _BlendOp: 0
     - _BumpScale: 1
     - _ClearCoat: 1
-    - _ClearCoatMask: 0.46
-    - _ClearCoatSmoothness: 0.73
+    - _ClearCoatMask: 0.57
+    - _ClearCoatSmoothness: 0.77
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -2894,8 +2894,8 @@ Material:
     - _BlendOp: 0
     - _BumpScale: 1
     - _ClearCoat: 1
-    - _ClearCoatMask: 0.88
-    - _ClearCoatSmoothness: 0.87
+    - _ClearCoatMask: 0.98
+    - _ClearCoatSmoothness: 0.82
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -3145,8 +3145,8 @@ Material:
     - _BlendOp: 0
     - _BumpScale: 1
     - _ClearCoat: 1
-    - _ClearCoatMask: 0.66
-    - _ClearCoatSmoothness: 0.81
+    - _ClearCoatMask: 0.98
+    - _ClearCoatSmoothness: 0.82
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -3274,8 +3274,8 @@ Material:
     - _BlendOp: 0
     - _BumpScale: 1
     - _ClearCoat: 1
-    - _ClearCoatMask: 0.88
-    - _ClearCoatSmoothness: 0.87
+    - _ClearCoatMask: 0.98
+    - _ClearCoatSmoothness: 0.82
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -3403,8 +3403,8 @@ Material:
     - _BlendOp: 0
     - _BumpScale: 1
     - _ClearCoat: 1
-    - _ClearCoatMask: 0.46
-    - _ClearCoatSmoothness: 0.73
+    - _ClearCoatMask: 0.57
+    - _ClearCoatSmoothness: 0.77
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -3532,8 +3532,8 @@ Material:
     - _BlendOp: 0
     - _BumpScale: 1
     - _ClearCoat: 1
-    - _ClearCoatMask: 0.66
-    - _ClearCoatSmoothness: 0.81
+    - _ClearCoatMask: 0.98
+    - _ClearCoatSmoothness: 0.82
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -3908,8 +3908,8 @@ Material:
     - _BlendOp: 0
     - _BumpScale: 1
     - _ClearCoat: 1
-    - _ClearCoatMask: 0.88
-    - _ClearCoatSmoothness: 0.87
+    - _ClearCoatMask: 0.98
+    - _ClearCoatSmoothness: 0.82
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
@@ -4037,8 +4037,8 @@ Material:
     - _BlendOp: 0
     - _BumpScale: 1
     - _ClearCoat: 1
-    - _ClearCoatMask: 0.88
-    - _ClearCoatSmoothness: 0.87
+    - _ClearCoatMask: 0.98
+    - _ClearCoatSmoothness: 0.82
     - _Cull: 2
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
