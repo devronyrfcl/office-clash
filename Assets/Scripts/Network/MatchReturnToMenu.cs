@@ -11,7 +11,6 @@ using UnityEngine.UI;
 public class MatchReturnToMenu : MonoBehaviour
 {
     const string MenuScene = "Assets/Scenes/MainMenu.unity";
-    const string OfficeScene = "Assets/Scenes/Office.unity";
     NetworkRunner runner;
     GameObject overlay;
     TMP_Text resultLabel, returnLabel;
@@ -34,7 +33,7 @@ public class MatchReturnToMenu : MonoBehaviour
 
     void Update()
     {
-        if (returning || SceneManager.GetActiveScene().path != OfficeScene || runner == null) return;
+        if (returning || !GameMaps.IsGameplayScene(SceneManager.GetActiveScene().path) || runner == null) return;
         var round = RoundManager.Instance;
 
         if (round != null && round.Object != null && round.Object.IsValid &&
@@ -133,7 +132,7 @@ public class MatchReturnToMenu : MonoBehaviour
 
     public void NetworkShutdown()
     {
-        if (returning || SceneManager.GetActiveScene().path != OfficeScene) return;
+        if (returning || !GameMaps.IsGameplayScene(SceneManager.GetActiveScene().path)) return;
         ReturnToMenu();
     }
 
@@ -160,7 +159,7 @@ public class MatchReturnToMenu : MonoBehaviour
     {
         foreach (var candidate in Resources.FindObjectsOfTypeAll<MatchResultView>())
         {
-            if (candidate != null && candidate.gameObject.scene.IsValid() && candidate.gameObject.scene.path == OfficeScene)
+            if (candidate != null && candidate.gameObject.scene.IsValid() && candidate.gameObject.scene == SceneManager.GetActiveScene())
             {
                 sceneResult = candidate;
                 sceneResult.Show(title, hasStats, stats, ReturnToMenu);

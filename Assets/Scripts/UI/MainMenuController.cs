@@ -20,6 +20,15 @@ public class MainMenuController : MonoBehaviour
     [SerializeField] GameObject waitingPopup;
     [SerializeField] TMP_Text waitingText;
     [SerializeField] string officeScenePath = "Assets/Scenes/Office.unity";
+    [SerializeField] Button mapSelectionButton;
+    [SerializeField] TMP_Text mapSelectionText;
+    int selectedMap;
+    const string MapPreference = "SelectedMatchMap";
+    public string SelectedMapName => GameMaps.Names[selectedMap];
+    public int RoomMapIndex => InCustomRoom
+        ? (runner.SessionInfo.Properties != null && runner.SessionInfo.Properties.TryGetValue("match_map", out var map) ? GameMaps.Validate((int)map) : 0)
+        : selectedMap;
+    public string RoomMapName => GameMaps.Names[RoomMapIndex];
     [SerializeField] int maxPlayers = 10;
     [SerializeField] float matchmakingWaitSeconds = 20f;
     [Tooltip("Enable after configuring PlayFab custom authentication in Photon and the PlayFab Photon add-on.")]
@@ -34,8 +43,32 @@ public class MainMenuController : MonoBehaviour
     bool customRoom;
     int attempt;
 
-    void Awake() { quickMatchButton.onClick.AddListener(QuickMatch); if (waitingPopup != null) waitingPopup.SetActive(false); }
-    void OnDestroy() { if (quickMatchButton != null) quickMatchButton.onClick.RemoveListener(QuickMatch); }
+    void Awake()
+    {
+        selectedMap = GameMaps.Validate(PlayerPrefs.GetInt(MapPreference, 0));
+        UpdateSelectedMap();
+        if (mapSelectionButton != null) mapSelectionButton.onClick.AddListener(NextMap);
+        quickMatchButton.onClick.AddListener(QuickMatch);
+        if (waitingPopup != null) waitingPopup.SetActive(false);
+    }
+    void OnDestroy()
+    {
+        if (quickMatchButton != null) quickMatchButton.onClick.RemoveListener(QuickMatch);
+        if (mapSelectionButton != null) mapSelectionButton.onClick.RemoveListener(NextMap);
+    }
+    public void NextMap()
+    {
+        if (connecting) return;
+        selectedMap = (selectedMap + 1) % GameMaps.ScenePaths.Length;
+        PlayerPrefs.SetInt(MapPreference, selectedMap);
+        PlayerPrefs.Save();
+        UpdateSelectedMap();
+    }
+    void UpdateSelectedMap()
+    {
+        officeScenePath = GameMaps.ScenePaths[selectedMap];
+        if (mapSelectionText != null) mapSelectionText.text = "MAP: " + SelectedMapName.ToUpperInvariant() + "  >";
+    }
 
 
     [Serializable] class MatchEnergyStatus { public int energy; public int energyMax; }
@@ -87,7 +120,7 @@ public class MainMenuController : MonoBehaviour
             if (created.GetComponent<MatchReturnToMenu>() == null) created.gameObject.AddComponent<MatchReturnToMenu>();
             var spawner = created.GetComponent<Spawner>();
             if (spawner == null) throw new InvalidOperationException("Runner prefab is missing its Spawner.");
-            spawner.WaitForOfficeBeforeSpawning();
+            spawner.WaitForMatchScene();
             var existing = created.GetComponent<NetworkSceneManagerDefault>();
             if (existing != null) throw new InvalidOperationException("Runner prefab already has a scene manager.");
             var sceneManager = created.gameObject.AddComponent<MatchSceneManager>();
@@ -95,7 +128,9 @@ public class MainMenuController : MonoBehaviour
             var result = await created.StartGame(new StartGameArgs
             {
                 GameMode = useDedicatedServer ? GameMode.Client : GameMode.AutoHostOrClient, Address = NetAddress.Any(), SessionName = null,
-                PlayerCount = maxPlayers, CustomLobbyName = "OfficeQuickMatchV2", SceneManager = sceneManager, AuthValues = auth, ConnectionToken = CharacterSelection.CreateToken(),
+                PlayerCount = maxPlayers, CustomLobbyName = "OfficeQuickMatchV3_Map" + selectedMap,
+                SessionProperties = new Dictionary<string, SessionProperty> { { "match_map", selectedMap } },
+                SceneManager = sceneManager, AuthValues = auth, ConnectionToken = CharacterSelection.CreateToken(),
                 EnableClientSessionCreation = useDedicatedServer ? false : (bool?)null
             });
             if (this == null || thisAttempt != attempt) return;
@@ -111,6 +146,7 @@ public class MainMenuController : MonoBehaviour
 
     void Update()
     {
+        if (mapSelectionButton != null) mapSelectionButton.interactable = !connecting;
         if (!connecting || !joined || startingMatch) return;
         if (runner == null || !runner.IsRunning)
         {
@@ -129,7 +165,7 @@ public class MainMenuController : MonoBehaviour
         {
             startingMatch = true;
             var spawner = runner.GetComponent<Spawner>();
-            if (spawner != null) spawner.FillWithBotsOnOfficeLoad(maxPlayers);
+            if (spawner != null) spawner.FillWithBotsOnMatchLoad(maxPlayers);
             runner.SessionInfo.IsOpen = false;
             runner.LoadScene(SceneRef.FromIndex(SceneUtility.GetBuildIndexByScenePath(officeScenePath)), LoadSceneMode.Single);
         }
@@ -198,7 +234,7 @@ public class MainMenuController : MonoBehaviour
             if (created.GetComponent<MatchReturnToMenu>() == null) created.gameObject.AddComponent<MatchReturnToMenu>();
             var spawner = created.GetComponent<Spawner>();
             if (spawner == null) throw new InvalidOperationException("Missing match spawner.");
-            spawner.WaitForOfficeBeforeSpawning();
+            spawner.WaitForMatchScene();
             if (created.GetComponent<NetworkSceneManagerDefault>() != null) throw new InvalidOperationException("Duplicate scene manager.");
             var sceneManager = created.gameObject.AddComponent<MatchSceneManager>(); sceneManager.Configure(matchLoadingPopup, sceneIndex);
             var appSettings = PhotonAppSettings.Global.AppSettings.GetCopy();
@@ -207,7 +243,7 @@ public class MainMenuController : MonoBehaviour
                 GameMode = host ? GameMode.Host : GameMode.Client, SessionName = room, Address = NetAddress.Any(),
                 PlayerCount = maxPlayers, CustomLobbyName = "OfficeCustomRooms", IsVisible = false, IsOpen = host ? false : (bool?)null,
                 EnableClientSessionCreation = false, AuthValues = auth, SceneManager = sceneManager, CustomPhotonAppSettings = appSettings, ConnectionToken = roster.ConnectionToken(),
-                SessionProperties = host ? new Dictionary<string, SessionProperty> { { "match_minutes", minutes }, { "match_bots", bots } } : null
+                SessionProperties = host ? new Dictionary<string, SessionProperty> { { "match_minutes", minutes }, { "match_bots", bots }, { "match_map", selectedMap } } : null
             });
             if (this == null || thisAttempt != attempt) return "Connection cancelled.";
             if (result.Ok) { joined = true; joinedAt = Time.realtimeSinceStartup; return null; }
@@ -225,9 +261,9 @@ public class MainMenuController : MonoBehaviour
         bool bots = runner.SessionInfo.Properties.TryGetValue("match_bots", out var setting) && (bool)setting;
         if (count < 2 && !bots) return false;
         startingMatch = true;
-        if (bots) runner.GetComponent<Spawner>().FillWithBotsOnOfficeLoad(maxPlayers);
+        if (bots) runner.GetComponent<Spawner>().FillWithBotsOnMatchLoad(maxPlayers);
         runner.SessionInfo.IsOpen = false;
-        runner.LoadScene(SceneRef.FromIndex(SceneUtility.GetBuildIndexByScenePath(officeScenePath)), LoadSceneMode.Single);
+        runner.LoadScene(SceneRef.FromIndex(GameMaps.BuildIndex(RoomMapIndex)), LoadSceneMode.Single);
         return true;
     }
 

@@ -17,8 +17,8 @@ public class Spawner : SimulationBehaviour, INetworkRunnerCallbacks
     readonly Dictionary<PlayerRef, int> playerSpawnSlots = new Dictionary<PlayerRef, int>();
     readonly HashSet<int> botSpawnSlots = new HashSet<int>();
     int botFillTarget;
-    public void FillWithBotsOnOfficeLoad(int playerCapacity) { botFillTarget = Mathf.Max(0, playerCapacity); }
-    public void WaitForOfficeBeforeSpawning() { waitForOffice = true; }
+    public void FillWithBotsOnMatchLoad(int playerCapacity) { botFillTarget = Mathf.Max(0, playerCapacity); }
+    public void WaitForMatchScene() { waitForOffice = true; }
     
     public void OnConnectedToServer(NetworkRunner runner)
     {
@@ -127,7 +127,7 @@ public class Spawner : SimulationBehaviour, INetworkRunnerCallbacks
 
     public void OnSceneLoadDone(NetworkRunner runner)
     {
-        if (!waitForOffice || UnityEngine.SceneManagement.SceneManager.GetActiveScene().path != "Assets/Scenes/Office.unity") return;
+        if (!waitForOffice || !GameMaps.IsGameplayScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().path)) return;
         waitForOffice = false;
         if (runner.IsServer)
         {

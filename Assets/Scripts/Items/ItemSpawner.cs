@@ -71,7 +71,8 @@ public class ItemSpawner : NetworkBehaviour
             bool found = false;
             foreach (var hit in hits)
             {
-                if (!hit.collider.name.StartsWith("Floor_") || hit.collider.transform.root.name != "Mnostva_Office_Level") continue;
+                bool legacyFloor = hit.collider.name.StartsWith("Floor_") && hit.collider.transform.root.name == "Mnostva_Office_Level";
+                if ((!legacyFloor && hit.collider.GetComponent<GameplayFloor>() == null) || hit.normal.y < .5f) continue;
                 if (!found || hit.point.y > floor.point.y) { floor = hit; found = true; }
             }
             if (!found) continue;

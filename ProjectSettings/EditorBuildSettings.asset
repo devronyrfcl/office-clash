@@ -11,6 +11,12 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Office.unity
     guid: 43e7cd17b15b947c6bb588d2985c2a33
+  - enabled: 1
+    path: Assets/Scenes/Corporate Area.unity
+    guid: c14dbd11ac7f910cca1d2a9160bd5c3e
+  - enabled: 1
+    path: Assets/Scenes/Apartment.unity
+    guid: f2059810ba56d1ad1a890f00aed2911d
   m_configObjects:
     com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f,
       type: 2}

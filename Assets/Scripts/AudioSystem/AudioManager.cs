@@ -41,7 +41,7 @@ public class AudioManager : MonoBehaviour
     private void PlaySceneMusic(string sceneName)
     {
         if (sceneName == "MainMenu") PlayMusic("BGM_MainMenu");
-        else if (sceneName == "Office") PlayMusic("BGM_Office");
+        else if (GameMaps.IsGameplayName(sceneName)) PlayMusic("BGM_Office");
     }
 
     private void OnDestroy()

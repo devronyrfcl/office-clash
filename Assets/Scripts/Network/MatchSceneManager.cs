@@ -9,7 +9,7 @@ public class MatchSceneManager : NetworkSceneManagerDefault
     UnityEngine.GameObject loadingTemplate;
     int targetSceneIndex;
     public void Configure(UnityEngine.GameObject template, int sceneIndex) { loadingTemplate = template; targetSceneIndex = sceneIndex; }
-    bool IsTarget(SceneRef scene) => scene.IsIndex && scene.AsIndex == targetSceneIndex;
+    bool IsTarget(SceneRef scene) => scene.IsIndex && (scene.AsIndex == targetSceneIndex || GameMaps.IsGameplayScene(SceneUtility.GetScenePathByBuildIndex(scene.AsIndex)));
     protected override IEnumerator LoadSceneCoroutine(SceneRef sceneRef, NetworkLoadSceneParameters sceneParams)
     {
         if (IsTarget(sceneRef) && loading == null) loading = MatchLoadingScreen.Create(loadingTemplate);

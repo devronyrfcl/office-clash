@@ -74,6 +74,7 @@ public class CustomMatchPanel : MonoBehaviour
     public void OpenSetup() { if (busy) return; setupPanel.SetActive(true); waitingPanel.SetActive(false); setupPanel.transform.SetAsLastSibling(); UpdateSettings(); }
     public void CloseSetup() { if (!busy) setupPanel.SetActive(false); }
     public void ChangeTime() { if (busy) return; timeIndex = (timeIndex + 1) % minutes.Length; UpdateSettings(); }
+    public void ChangeMap() { if (busy || menu == null) return; menu.NextMap(); UpdateSettings(); }
     public void ToggleBots() { if (busy) return; botsEnabled = !botsEnabled; UpdateSettings(); }
     public async void PreviewWaitingRoom()
     {
@@ -92,7 +93,7 @@ public class CustomMatchPanel : MonoBehaviour
         var properties = menu.CustomRunner.SessionInfo.Properties;
         int matchMinutes = properties.TryGetValue("match_minutes", out var time) ? (int)time : 5;
         bool bots = properties.TryGetValue("match_bots", out var bot) && (bool)bot;
-        waitingSettings.text = "OFFICE  •  " + matchMinutes + " MIN  •  BOTS " + (bots ? "ON" : "OFF");
+        waitingSettings.text = menu.RoomMapName.ToUpperInvariant() + "  •  " + matchMinutes + " MIN  •  BOTS " + (bots ? "ON" : "OFF");
         if (previewText != null) previewText.text = menu.IsCustomHost ? "HOST" : "WAITING FOR HOST";
         setupPanel.SetActive(false); waitingPanel.SetActive(true); waitingPanel.transform.SetAsLastSibling();
     }
@@ -156,5 +157,5 @@ public class CustomMatchPanel : MonoBehaviour
         }
     }
     public async void BackToSetup() { if (menu != null && menu.InCustomRoom) await menu.LeaveCustomRoom(); if (this != null) OpenSetup(); }
-    void UpdateSettings() { mapText.text = "OFFICE"; timeText.text = minutes[timeIndex] + " MIN"; botsText.text = botsEnabled ? "ON" : "OFF"; }
+    void UpdateSettings() { mapText.text = (menu != null ? menu.SelectedMapName.ToUpperInvariant() : "OFFICE") + "  >"; timeText.text = minutes[timeIndex] + " MIN"; botsText.text = botsEnabled ? "ON" : "OFF"; }
 }

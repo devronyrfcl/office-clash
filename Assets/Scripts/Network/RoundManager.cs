@@ -62,7 +62,7 @@ public class RoundManager : NetworkBehaviour
             State = RoundState.Waiting;
             MatchId = System.Guid.NewGuid().ToString("N").Substring(0, 16);
             MatchDurationSeconds = 180;
-            if (Runner.SessionInfo.IsValid && Runner.SessionInfo.Properties.TryGetValue("match_minutes", out var minutes))
+            if (Runner.SessionInfo.IsValid && Runner.SessionInfo.Properties != null && Runner.SessionInfo.Properties.TryGetValue("match_minutes", out var minutes))
             {
                 int value = (int)minutes;
                 if (value == 3 || value == 5 || value == 10) MatchDurationSeconds = value * 60;
