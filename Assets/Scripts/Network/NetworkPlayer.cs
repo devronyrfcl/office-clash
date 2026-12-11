@@ -85,7 +85,6 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
     //Cinemachine
     CinemachineVirtualCamera cinemachineVirtualCamera;
 
-    CinemachineBrain cinemachineBrain;
 
     //Networked array to store the rotations of the sync physics objects
     [Networked, Capacity(10)] public NetworkArray<Quaternion> networkPhysicsSyncedRotations { get; }
@@ -460,11 +459,6 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
             }
         }
 
-        if (Object.HasInputAuthority)
-        {
-            if (cinemachineBrain != null) cinemachineBrain.ManualUpdate();
-            if (cinemachineVirtualCamera != null) cinemachineVirtualCamera.UpdateCameraState(Vector3.up, Runner.LocalAlpha);
-        }
     }
 
     public bool CanPushChair()
@@ -979,7 +973,6 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
             Local = this;
 
             cinemachineVirtualCamera = FindObjectOfType<CinemachineVirtualCamera>();
-            cinemachineBrain = FindObjectOfType<CinemachineBrain>();
 
             if (cinemachineVirtualCamera != null)
             {

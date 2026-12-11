@@ -2,10 +2,10 @@ using Cinemachine;
 using UnityEngine;
 
 //Created for the local player. Once that player is eliminated it follows the remaining players
+[DefaultExecutionOrder(-100)]
 public class SpectateCamera : MonoBehaviour
 {
     CinemachineVirtualCamera virtualCamera;
-    CinemachineBrain brain;
 
     //The spectate buttons read these
     public static bool IsSpectating { get; private set; }
@@ -32,7 +32,6 @@ public class SpectateCamera : MonoBehaviour
     void Start()
     {
         virtualCamera = FindObjectOfType<CinemachineVirtualCamera>();
-        brain = FindObjectOfType<CinemachineBrain>();
     }
 
     void LateUpdate()
@@ -73,12 +72,6 @@ public class SpectateCamera : MonoBehaviour
             virtualCamera.m_LookAt = target.transform;
         }
 
-        //The local player normally updates the camera, once it is despawned nobody does
-        if (localGone && brain != null)
-        {
-            brain.ManualUpdate();
-            virtualCamera.UpdateCameraState(Vector3.up, Time.deltaTime);
-        }
     }
 
     //The next alive player after the current one, or the first alive player

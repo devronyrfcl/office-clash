@@ -7,6 +7,9 @@ public class ItemSpawner : NetworkBehaviour
 {
     [SerializeField] NetworkObject[] itemPrefabs;
 
+    [Header("Item source")]
+    [SerializeField] bool scenePlacedItemsOnly = true;
+
 
     [Header("Automatic floor spawning")]
     [SerializeField] bool useAutomaticFloorSpawning;
@@ -117,7 +120,7 @@ public class ItemSpawner : NetworkBehaviour
 
     public override void Spawned()
     {
-        if(!HasStateAuthority)
+        if(!HasStateAuthority || scenePlacedItemsOnly)
             return;
 
         if (useAutomaticFloorSpawning) { InitializeAutomaticSlots(); return; }
@@ -133,6 +136,7 @@ public class ItemSpawner : NetworkBehaviour
             return;
 
         RemoveLostItems();
+        if (scenePlacedItemsOnly) return;
         if (useAutomaticFloorSpawning) { UpdateAutomaticSlots(); return; }
 
         foreach (ItemSpawnPoint point in ItemSpawnPoint.All)
