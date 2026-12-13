@@ -24,6 +24,8 @@ public class HeldHandButton : MonoBehaviour
         {
             PlayerInventory inventory = player.GetComponent<PlayerInventory>();
             occupied = inventory != null && inventory.Object != null && inventory.Object.IsValid && inventory.GetHandItem(handIndex).IsValid;
+            var boxing = player.GetComponent<BoxingCombat>();
+            occupied |= boxing != null && boxing.Object != null && boxing.Object.IsValid && boxing.Equipped;
         }
         if (shownOccupied == occupied) return;
         shownOccupied = occupied;

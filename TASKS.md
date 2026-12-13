@@ -42,6 +42,7 @@ Legend: `[x]` implemented and the specific check noted has passed; `[ ]` unfinis
 
 ## 3. Combat, physics, controls and AI
 
+- [x] Implement single-use boxing gloves using the Boxing Gloves FBX: three fixed pickups in Office, Corporate Area and Apartment; Grab equips both hands, L/R punches, and Grab followed by L/R throws an opponent. Punches deal 25 damage and throws 40; misses, cancelled grabs and the three-second hold timeout consume the use. Six character prefabs and scene network objects passed Edit-mode configuration checks. Runtime physics and two-device checks remain unverified; no Play-mode test was run at the user's request.
 - [x] Networked health, damage, knockdown, get-up, elimination, last-player-standing and spectating exist. Host-side and limited desktop tests have run; full phone/network testing remains.
 - [x] Two hand slots, two pockets, grab/drop, L/R throw, charge/aim preview and respawning items are implemented; the pocket buttons are intended at the bottom of the HUD.
 - [x] Aim assist is configured for a **10° half-angle** (10° left/right) and 18-unit range. It locks the closest eligible player when charging begins; manual drag aim takes precedence. The latest lock logic needs gameplay validation.

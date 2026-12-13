@@ -41,6 +41,7 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
 
     PlayerHealth playerHealth;
     PlayerInventory playerInventory;
+    BoxingCombat boxingCombat;
 
     public HandGrabHandler[] Hands => handGrabHandlers;
 
@@ -84,6 +85,7 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
 
     //Cinemachine
     CinemachineVirtualCamera cinemachineVirtualCamera;
+    Camera inputCamera;
 
 
     //Networked array to store the rotations of the sync physics objects
@@ -150,6 +152,7 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
 
         playerHealth = GetComponent<PlayerHealth>();
         playerInventory = GetComponent<PlayerInventory>();
+        boxingCombat = GetComponent<BoxingCombat>();
         ConfigureCharacterPhysics();
 
     }
@@ -196,6 +199,20 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
                 ? CollisionDetectionMode.ContinuousDynamic
                 : CollisionDetectionMode.ContinuousSpeculative;
         }
+    }
+
+    public void DropItemsForBoxing()
+    {
+        if (HasStateAuthority) DropHeldObject();
+    }
+
+    public void ApplyBoxingImpulse(Vector3 velocityChange)
+    {
+        if (!HasStateAuthority) return;
+        OnPlayerBodyPartHit();
+        if (!IsEliminated) getUpTimer = TickTimer.CreateFromSeconds(Runner, minRagdollTime);
+        foreach (var body in characterBodies)
+            if (body != null && !body.isKinematic) body.AddForce(velocityChange, ForceMode.VelocityChange);
     }
 
     void ApplyJumpImpulse()
@@ -268,6 +285,7 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
             hasInput = true;
         }
         else hasInput = GetInput(out networkInputData);
+        if (boxingCombat != null && boxingCombat.IsHeld) hasInput = false;
 
         if(hasInput)
             lastAimInput = networkInputData.aimInput;
@@ -325,19 +343,22 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
             networkedMovementSpeed = localForwardVelocity * 0.4f;
 
             //Get up on our own once the time on the floor is over, eliminated players stay down
-            if(isKnockedDown && !IsEliminated && getUpTimer.Expired(Runner))
+            if(isKnockedDown && !IsEliminated && getUpTimer.Expired(Runner) && (boxingCombat == null || !boxingCombat.IsHeld))
                 MakeActiveRagdoll();
 
+            bool boxingHandlesInput = boxingCombat != null && boxingCombat.TickCombat(buttons, pressedButtons);
             if(!IsEliminated)
             {
-                UpdateGrab(buttons, pressedButtons);
+                if (!boxingHandlesInput) UpdateGrab(buttons, pressedButtons);
+                else foreach (var hand in handGrabHandlers) hand.Tick(Runner.DeltaTime);
                 if (!isKnockedDown && pressedButtons.IsSet(InputButton.Push) && pushCooldown.ExpiredOrNotRunning(Runner))
                     PushNearbyProp();
             }
 
             if (playerInventory != null && !IsBot)
             {
-                bool canPreview = !IsEliminated && !isKnockedDown && grabState == GrabState.None && RoundManager.CanTakeDamage;
+                bool canPreview = !IsEliminated && !isKnockedDown && grabState == GrabState.None && RoundManager.CanTakeDamage &&
+                    (boxingCombat == null || (!boxingCombat.Equipped && !boxingCombat.IsHeld));
                 if (!canPreview || Runner.Tick.Raw % 6 == 0) playerInventory.UpdateGrabPreview(canPreview);
             }
 
@@ -528,6 +549,17 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
             Vector3 aim = towardOpponent.normalized;
             input.aimInput = new Vector2(aim.x, -aim.z);
         }
+        if (boxingCombat != null && boxingCombat.Equipped)
+        {
+            Vector3 toward = Vector3.ProjectOnPlane(opponent.transform.position - transform.position, Vector3.up);
+            if (toward.sqrMagnitude > 2.25f)
+            {
+                toward.Normalize();
+                input.movementInput = new Vector2(toward.x, -toward.z);
+            }
+            else input.buttons.Set(InputButton.Throw, true);
+            return input;
+        }
         bool armed = playerInventory != null && playerInventory.HasHandItem;
         Vector3 destination = opponent.transform.position;
         if (!armed)
@@ -575,6 +607,13 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
         networkInputData.movementInput = TouchInput.Move.sqrMagnitude > 0.01f ? TouchInput.Move : moveInputVector;
 
         networkInputData.aimInput = TouchInput.Aim;
+        if (inputCamera == null) inputCamera = Camera.main;
+        if (inputCamera != null)
+        {
+            Quaternion viewRotation = inputCamera.transform.rotation;
+            networkInputData.movementInput = CameraRelativeInput.Movement(networkInputData.movementInput, viewRotation);
+            networkInputData.aimInput = CameraRelativeInput.Aim(networkInputData.aimInput, viewRotation);
+        }
 
         //The touch action button is Jump, and Get Up while knocked down
         bool touchAction = TouchInput.Consume(InputButton.Jump);
@@ -973,6 +1012,7 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
             Local = this;
 
             cinemachineVirtualCamera = FindObjectOfType<CinemachineVirtualCamera>();
+            inputCamera = Camera.main;
 
             if (cinemachineVirtualCamera != null)
             {

@@ -314,18 +314,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HandGrabHandler
   grabRadius: 0.9
   maxGrabMass: 10
-  breakDistance: 2.5
-  pullGain: 10
-  pullResponse: 20
-  maxPullSpeed: 12
-  maxAcceleration: 150
-  angularDamping: 8
   ignoreSelfTime: 0.4
   ignoreSelfDistance: 1.5
   ignoreSelfMaxTime: 2
-  gravitySupport: 0.65
-  heldSpinDampingScale: 0.2
-  massResponsiveness: 0.12
 --- !u!1 &971487878615237728
 GameObject:
   m_ObjectHideFlags: 0
@@ -535,6 +526,7 @@ GameObject:
   - component: {fileID: 3096001386910231435}
   - component: {fileID: 3677458878882919743}
   - component: {fileID: 6065945133462573832}
+  - component: {fileID: 6667915610269988468}
   m_Layer: 0
   m_Name: Network Character Ranger
   m_TagString: Untagged
@@ -752,9 +744,6 @@ MonoBehaviour:
   maxThrowSpeed: 16
   throwChargeTime: 1.2
   throwPitch: 30
-  autoAim: 1
-  autoAimAngle: 10
-  autoAimRange: 18
   aimTurnSpeed: 450
   windupAngle: 100
   followThroughAngle: 80
@@ -781,6 +770,8 @@ MonoBehaviour:
   pushRange: 2.2
   pushSpeedChange: 3
   pushCooldownSeconds: 0.7
+  footstepInterval: 0.42
+  footstepMinSpeed: 0.15
 --- !u!114 &1597491906349703941
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -847,6 +838,7 @@ MonoBehaviour:
   - {fileID: 5257127155922808204}
   - {fileID: 3677458878882919743}
   - {fileID: 6065945133462573832}
+  - {fileID: 6667915610269988468}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &3096001386910231435
 MonoBehaviour:
@@ -884,6 +876,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerHealth
   maxHealth: 100
+  heavyHitSoundDamage: 20
   despawnDelay: 5
   _Health: 0
   _IsEliminated:
@@ -902,6 +895,33 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c1d10fa65778c40da867bbb0696c86f2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerInventory
+  _GrabPreviewId:
+    Raw: 0
+--- !u!114 &6667915610269988468
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2786217598380924492}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c5e6a944cd244518a151001d7ae21a3f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoxingCombat
+  punchDamage: 25
+  throwDamage: 40
+  reach: 1.8
+  maximumHoldSeconds: 3
+  gloveIcon: {fileID: 21300000, guid: e0ba8de5c8b564a4da0d4072abb0d7f8, type: 3}
+  _Equipped:
+    RawValue: 0
+  _Spent:
+    RawValue: 0
+  _HeldBy:
+    Raw: 0
+  _HeldTarget:
+    Raw: 0
 --- !u!1 &2985303395676068585
 GameObject:
   m_ObjectHideFlags: 0
@@ -2789,18 +2809,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HandGrabHandler
   grabRadius: 0.9
   maxGrabMass: 10
-  breakDistance: 2.5
-  pullGain: 10
-  pullResponse: 20
-  maxPullSpeed: 12
-  maxAcceleration: 150
-  angularDamping: 8
   ignoreSelfTime: 0.4
   ignoreSelfDistance: 1.5
   ignoreSelfMaxTime: 2
-  gravitySupport: 0.65
-  heldSpinDampingScale: 0.2
-  massResponsiveness: 0.12
 --- !u!1 &7413408716600503962
 GameObject:
   m_ObjectHideFlags: 0

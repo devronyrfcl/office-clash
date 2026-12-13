@@ -19,6 +19,6 @@ public struct NetworkInputData : INetworkInput
     public Vector2 movementInput;
     public NetworkButtons buttons;
 
-    //Direction the player drags from a throw button, same axes as movementInput. Zero means no manual aim
+    //World throw direction encoded as (x, -z). Zero means no manual aim.
     public Vector2 aimInput;
 }

@@ -116,10 +116,12 @@ public class HudController : MonoBehaviour
         getUpPrompt.SetActive(hasPlayer && local.isKnockedDown && !isEliminated);
 
         PlayerInventory inventory = hasPlayer ? local.GetComponent<PlayerInventory>() : null;
+        var boxing = hasPlayer ? local.GetComponent<BoxingCombat>() : null;
 
         for (int i = 0; i < handIcons.Length; i++)
         {
             Sprite sprite = inventory != null ? ItemIcons.Get(local.Runner, inventory.GetHandItem(i)) : null;
+            if (boxing != null && boxing.Object != null && boxing.Object.IsValid && boxing.Equipped) sprite = boxing.Icon;
 
             handIcons[i].sprite = sprite;
             handIcons[i].enabled = sprite != null;
