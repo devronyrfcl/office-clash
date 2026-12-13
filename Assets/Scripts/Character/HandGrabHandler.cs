@@ -7,6 +7,7 @@ public class HandGrabHandler : MonoBehaviour
     [Header("Grab")]
     [SerializeField] float grabRadius = 0.9f;
     [SerializeField] float maxGrabMass = 10f;
+    public float MaximumGrabMass => maxGrabMass;
 
     [Header("Release")]
     //After letting go the object ignores our own body until it is this far away or this much time has passed

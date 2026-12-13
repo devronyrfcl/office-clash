@@ -94,7 +94,7 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
     [Networked] public float networkedMovementSpeed { get; set; }
     [Networked] public NetworkBool IsBot { get; set; }
     [Networked] public int BotProfileSeed { get; set; }
-    float botNextGrabTime;
+    BotBrain botBrain;
     public void SetAsBot()
     {
         IsBot = true;
@@ -528,74 +528,10 @@ public class NetworkPlayer : NetworkBehaviour, IPlayerLeft
             target.worldCenterOfMass + Vector3.up * 0.1f, ForceMode.Impulse);
     }
 
-    // Simple host-controlled opponents: find an item, then approach and throw
-    // toward the nearest living opponent. They use the same inventory and physics.
     NetworkInputData GetBotInput()
     {
-        var input = new NetworkInputData();
-        if (IsEliminated || isKnockedDown || (RoundManager.Instance != null && RoundManager.Instance.State != RoundState.Playing)) return input;
-        PlayerHealth opponent = null;
-        float nearestOpponent = float.MaxValue;
-        foreach (var candidate in PlayerHealth.All)
-        {
-            if (candidate == null || candidate.IsEliminated || candidate.gameObject == gameObject) continue;
-            float distance = (candidate.transform.position - transform.position).sqrMagnitude;
-            if (distance < nearestOpponent) { nearestOpponent = distance; opponent = candidate; }
-        }
-        if (opponent == null) return input;
-        Vector3 towardOpponent = Vector3.ProjectOnPlane(opponent.transform.position - transform.position, Vector3.up);
-        if (towardOpponent.sqrMagnitude > 0.01f)
-        {
-            Vector3 aim = towardOpponent.normalized;
-            input.aimInput = new Vector2(aim.x, -aim.z);
-        }
-        if (boxingCombat != null && boxingCombat.Equipped)
-        {
-            Vector3 toward = Vector3.ProjectOnPlane(opponent.transform.position - transform.position, Vector3.up);
-            if (toward.sqrMagnitude > 2.25f)
-            {
-                toward.Normalize();
-                input.movementInput = new Vector2(toward.x, -toward.z);
-            }
-            else input.buttons.Set(InputButton.Throw, true);
-            return input;
-        }
-        bool armed = playerInventory != null && playerInventory.HasHandItem;
-        Vector3 destination = opponent.transform.position;
-        if (!armed)
-        {
-            ThrowableItem nearest = null;
-            float best = float.MaxValue;
-            foreach (var item in ThrowableItem.Active)
-            {
-                if (item == null || item.IsPocketed || item.IsPushOnly || item.Data == null) continue;
-                var itemBody = item.GetComponent<Rigidbody>();
-                if (itemBody == null || itemBody.isKinematic || HandGrabHandler.IsBodyHeld(itemBody)) continue;
-                float distance = (item.transform.position - transform.position).sqrMagnitude;
-                if (distance < best && distance <= 144f) { best = distance; nearest = item; }
-            }
-            if (nearest != null)
-            {
-                destination = nearest.transform.position;
-                if (best < 4f && Time.time >= botNextGrabTime)
-                {
-                    input.buttons.Set(InputButton.Grab, true);
-                    botNextGrabTime = Time.time + 0.7f;
-                }
-            }
-        }
-        else
-        {
-            if (grabState == GrabState.None || (grabState == GrabState.Charging && throwCharge < 0.75f))
-                input.buttons.Set(InputButton.Throw, true);
-        }
-        Vector3 direction = Vector3.ProjectOnPlane(destination - transform.position, Vector3.up);
-        if (direction.sqrMagnitude > (armed ? 9f : 0.36f))
-        {
-            direction.Normalize();
-            input.movementInput = new Vector2(direction.x, -direction.z);
-        }
-        return input;
+        if (botBrain == null) botBrain = gameObject.AddComponent<BotBrain>();
+        return botBrain.Think();
     }
 
     public NetworkInputData GetNetworkInput()

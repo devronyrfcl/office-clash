@@ -33849,6 +33849,14 @@ PrefabInstance:
         type: 3}
       insertIndex: -1
       addedObject: {fileID: 458889571}
+    - targetCorrespondingSourceObject: {fileID: 624084501299486472, guid: c9e3e62d891bf22469347c9cea8b965d,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 458889573}
+    - targetCorrespondingSourceObject: {fileID: 624084501299486472, guid: c9e3e62d891bf22469347c9cea8b965d,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 458889572}
   m_SourcePrefab: {fileID: 100100000, guid: c9e3e62d891bf22469347c9cea8b965d, type: 3}
 --- !u!4 &458889569 stripped
 Transform:
@@ -33884,6 +33892,34 @@ MeshCollider:
   m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: -316046109595110636, guid: 7e73f63333ccd33458046a8a92c45f7d, type: 3}
+--- !u!114 &458889572
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 458889570}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: adc7f0f7fc0844f38a21dfb09209fc8e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MovableNavigationObstacle
+--- !u!208 &458889573
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 458889570}
+  m_Enabled: 0
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 1.2278478, y: 0.5973471, z: 1.2042532}
+  m_MoveThreshold: 0.25
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0.034941077, y: 0.5973471, z: -0.08584857}
+  m_TimeToStationary: 0.5
 --- !u!1 &463464157
 GameObject:
   m_ObjectHideFlags: 0
@@ -48136,7 +48172,7 @@ MonoBehaviour:
     LensShift: {x: 0, y: 0}
     GateFit: 1
     FocusDistance: 10
-    m_SensorSize: {x: 36, y: 24}
+    m_SensorSize: {x: 1, y: 1}
   m_Transitions:
     m_BlendHint: 0
     m_InheritPosition: 0
@@ -56237,6 +56273,14 @@ PrefabInstance:
         type: 3}
       insertIndex: -1
       addedObject: {fileID: 670968419}
+    - targetCorrespondingSourceObject: {fileID: 729558990738941304, guid: 5d97778f424c8d2419436fedf25fd12a,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 670968421}
+    - targetCorrespondingSourceObject: {fileID: 729558990738941304, guid: 5d97778f424c8d2419436fedf25fd12a,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 670968420}
   m_SourcePrefab: {fileID: 100100000, guid: 5d97778f424c8d2419436fedf25fd12a, type: 3}
 --- !u!4 &670968417 stripped
 Transform:
@@ -56272,6 +56316,34 @@ MeshCollider:
   m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: -7396816604466730771, guid: ce6a966308187924a89ae3fe9f50efa9, type: 3}
+--- !u!114 &670968420
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 670968418}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: adc7f0f7fc0844f38a21dfb09209fc8e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MovableNavigationObstacle
+--- !u!208 &670968421
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 670968418}
+  m_Enabled: 0
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 0.38564682, y: 0.22707447, z: 0.23913226}
+  m_MoveThreshold: 0.25
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0, y: 0.22707447, z: -0.000000014901161}
+  m_TimeToStationary: 0.5
 --- !u!1 &672681016
 GameObject:
   m_ObjectHideFlags: 0
@@ -59982,6 +60054,14 @@ PrefabInstance:
         type: 3}
       insertIndex: -1
       addedObject: {fileID: 767739457}
+    - targetCorrespondingSourceObject: {fileID: 624084501299486472, guid: c9e3e62d891bf22469347c9cea8b965d,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 767739459}
+    - targetCorrespondingSourceObject: {fileID: 624084501299486472, guid: c9e3e62d891bf22469347c9cea8b965d,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 767739458}
   m_SourcePrefab: {fileID: 100100000, guid: c9e3e62d891bf22469347c9cea8b965d, type: 3}
 --- !u!4 &767739455 stripped
 Transform:
@@ -60017,6 +60097,34 @@ MeshCollider:
   m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: -316046109595110636, guid: 7e73f63333ccd33458046a8a92c45f7d, type: 3}
+--- !u!114 &767739458
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 767739456}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: adc7f0f7fc0844f38a21dfb09209fc8e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MovableNavigationObstacle
+--- !u!208 &767739459
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 767739456}
+  m_Enabled: 0
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 1.2278475, y: 0.5973471, z: 1.2042532}
+  m_MoveThreshold: 0.25
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0.034941435, y: 0.5973471, z: -0.08584833}
+  m_TimeToStationary: 0.5
 --- !u!1 &770106526
 GameObject:
   m_ObjectHideFlags: 0
@@ -82507,6 +82615,14 @@ PrefabInstance:
         type: 3}
       insertIndex: -1
       addedObject: {fileID: 951812983}
+    - targetCorrespondingSourceObject: {fileID: 8831753326976362182, guid: 3b13e9567acb00944aae2b376ad8c347,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 951812985}
+    - targetCorrespondingSourceObject: {fileID: 8831753326976362182, guid: 3b13e9567acb00944aae2b376ad8c347,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 951812984}
   m_SourcePrefab: {fileID: 100100000, guid: 3b13e9567acb00944aae2b376ad8c347, type: 3}
 --- !u!4 &951812981 stripped
 Transform:
@@ -82542,6 +82658,34 @@ MeshCollider:
   m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: -5367535685542381361, guid: 5ac6fa9d5d72ad4438fcb5cc2b297be5, type: 3}
+--- !u!114 &951812984
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 951812982}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: adc7f0f7fc0844f38a21dfb09209fc8e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MovableNavigationObstacle
+--- !u!208 &951812985
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 951812982}
+  m_Enabled: 0
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 0.24759725, y: 0.27327892, z: 0.18809585}
+  m_MoveThreshold: 0.25
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0.0000013411045, y: 0.27327892, z: -0.03648457}
+  m_TimeToStationary: 0.5
 --- !u!1 &952628902
 GameObject:
   m_ObjectHideFlags: 0
@@ -89610,6 +89754,14 @@ PrefabInstance:
         type: 3}
       insertIndex: -1
       addedObject: {fileID: 1003700101}
+    - targetCorrespondingSourceObject: {fileID: 624084501299486472, guid: c9e3e62d891bf22469347c9cea8b965d,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1003700103}
+    - targetCorrespondingSourceObject: {fileID: 624084501299486472, guid: c9e3e62d891bf22469347c9cea8b965d,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1003700102}
   m_SourcePrefab: {fileID: 100100000, guid: c9e3e62d891bf22469347c9cea8b965d, type: 3}
 --- !u!4 &1003700099 stripped
 Transform:
@@ -89645,6 +89797,34 @@ MeshCollider:
   m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: -316046109595110636, guid: 7e73f63333ccd33458046a8a92c45f7d, type: 3}
+--- !u!114 &1003700102
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1003700100}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: adc7f0f7fc0844f38a21dfb09209fc8e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MovableNavigationObstacle
+--- !u!208 &1003700103
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1003700100}
+  m_Enabled: 0
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 1.4716866, y: 0.5973471, z: 1.4654214}
+  m_MoveThreshold: 0.25
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0.0349437, y: 0.5973471, z: -0.08585131}
+  m_TimeToStationary: 0.5
 --- !u!1001 &1009902762
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -89742,6 +89922,14 @@ PrefabInstance:
         type: 3}
       insertIndex: -1
       addedObject: {fileID: 1009902765}
+    - targetCorrespondingSourceObject: {fileID: 624084501299486472, guid: c9e3e62d891bf22469347c9cea8b965d,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1009902767}
+    - targetCorrespondingSourceObject: {fileID: 624084501299486472, guid: c9e3e62d891bf22469347c9cea8b965d,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1009902766}
   m_SourcePrefab: {fileID: 100100000, guid: c9e3e62d891bf22469347c9cea8b965d, type: 3}
 --- !u!4 &1009902763 stripped
 Transform:
@@ -89777,6 +89965,34 @@ MeshCollider:
   m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: -316046109595110636, guid: 7e73f63333ccd33458046a8a92c45f7d, type: 3}
+--- !u!114 &1009902766
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1009902764}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: adc7f0f7fc0844f38a21dfb09209fc8e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MovableNavigationObstacle
+--- !u!208 &1009902767
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1009902764}
+  m_Enabled: 0
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 1.4310836, y: 0.597347, z: 1.4219333}
+  m_MoveThreshold: 0.25
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0.034941554, y: 0.597347, z: -0.085849404}
+  m_TimeToStationary: 0.5
 --- !u!1 &1011920753
 GameObject:
   m_ObjectHideFlags: 0
@@ -123521,6 +123737,51 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1585311676}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1493350357
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1493350359}
+  - component: {fileID: 1493350358}
+  m_Layer: 0
+  m_Name: Map Navigation
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1493350358
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1493350357}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 04d9ee4832a8e48bc8864bd0221bf5ad, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MapNavigation
+  navigationData: {fileID: 23800000, guid: f00a9c1ac8b954335a3fae2026055096, type: 2}
+--- !u!4 &1493350359
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1493350357}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1495079853
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -153315,6 +153576,14 @@ PrefabInstance:
         type: 3}
       insertIndex: -1
       addedObject: {fileID: 1983448737}
+    - targetCorrespondingSourceObject: {fileID: 624084501299486472, guid: c9e3e62d891bf22469347c9cea8b965d,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1983448739}
+    - targetCorrespondingSourceObject: {fileID: 624084501299486472, guid: c9e3e62d891bf22469347c9cea8b965d,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1983448738}
   m_SourcePrefab: {fileID: 100100000, guid: c9e3e62d891bf22469347c9cea8b965d, type: 3}
 --- !u!4 &1983448735 stripped
 Transform:
@@ -153350,6 +153619,34 @@ MeshCollider:
   m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: -316046109595110636, guid: 7e73f63333ccd33458046a8a92c45f7d, type: 3}
+--- !u!114 &1983448738
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1983448736}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: adc7f0f7fc0844f38a21dfb09209fc8e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MovableNavigationObstacle
+--- !u!208 &1983448739
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1983448736}
+  m_Enabled: 0
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 1.2493825, y: 0.597347, z: 1.2273185}
+  m_MoveThreshold: 0.25
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0.034943104, y: 0.597347, z: -0.08584857}
+  m_TimeToStationary: 0.5
 --- !u!1 &1984104615
 GameObject:
   m_ObjectHideFlags: 0
@@ -158058,6 +158355,14 @@ PrefabInstance:
         type: 3}
       insertIndex: -1
       addedObject: {fileID: 2060914755}
+    - targetCorrespondingSourceObject: {fileID: 624084501299486472, guid: c9e3e62d891bf22469347c9cea8b965d,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2060914757}
+    - targetCorrespondingSourceObject: {fileID: 624084501299486472, guid: c9e3e62d891bf22469347c9cea8b965d,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2060914756}
   m_SourcePrefab: {fileID: 100100000, guid: c9e3e62d891bf22469347c9cea8b965d, type: 3}
 --- !u!4 &2060914753 stripped
 Transform:
@@ -158093,6 +158398,34 @@ MeshCollider:
   m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: -316046109595110636, guid: 7e73f63333ccd33458046a8a92c45f7d, type: 3}
+--- !u!114 &2060914756
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2060914754}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: adc7f0f7fc0844f38a21dfb09209fc8e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MovableNavigationObstacle
+--- !u!208 &2060914757
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2060914754}
+  m_Enabled: 0
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 0.80668503, y: 0.597347, z: 0.7531595}
+  m_MoveThreshold: 0.25
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0.03494233, y: 0.597347, z: -0.085849464}
+  m_TimeToStationary: 0.5
 --- !u!1 &2064595198
 GameObject:
   m_ObjectHideFlags: 0
@@ -165372,3 +165705,4 @@ SceneRoots:
   - {fileID: 1992893316}
   - {fileID: 624549530}
   - {fileID: 1528870706}
+  - {fileID: 1493350359}
