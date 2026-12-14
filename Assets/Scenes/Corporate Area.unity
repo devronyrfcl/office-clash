@@ -152934,7 +152934,7 @@ MonoBehaviour:
     type: 3}
   gameMode: 6
   sessionName: 
-  maxPlayers: 10
+  maxPlayers: 5
 --- !u!1 &1390920347
 GameObject:
   m_ObjectHideFlags: 0

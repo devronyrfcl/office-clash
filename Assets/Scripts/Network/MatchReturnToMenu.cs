@@ -1,5 +1,6 @@
 using System;
 using Fusion;
+using Fusion.Sockets;
 using PlayFab;
 using PlayFab.ClientModels;
 using TMPro;
@@ -10,7 +11,6 @@ using UnityEngine.UI;
 // Lives on the runner so every peer can return when the round ends or the host disconnects.
 public class MatchReturnToMenu : MonoBehaviour
 {
-    const string MenuScene = "Assets/Scenes/MainMenu.unity";
     NetworkRunner runner;
     GameObject overlay;
     TMP_Text resultLabel, returnLabel;
@@ -18,6 +18,9 @@ public class MatchReturnToMenu : MonoBehaviour
     MatchResultView sceneResult;
     float returnAt, allowHostAt;
     bool returning, resultShown;
+    bool expectedShutdown, wasConnected;
+    float createdAt, sceneLoadStartedAt;
+    public bool IsLeaving => expectedShutdown || returning || SessionRecovery.IsRecovering || SessionRecovery.IsQuitting;
     [Serializable] class RewardQuery { public string matchId; }
     [Serializable] class RewardResponse { public bool ok, pending, uncertain; public int gold, xp; }
     string rewardMatchId;
@@ -27,13 +30,58 @@ public class MatchReturnToMenu : MonoBehaviour
     bool rewardQuerying, rewardFinished;
     float nextRewardCheck;
 
-    void Awake() { runner = GetComponent<NetworkRunner>(); }
-    void OnEnable() { MatchRewards.Completed += OnRewardCompleted; MatchRewards.EntryCompleted += OnEntryCompleted; }
-    void OnDisable() { MatchRewards.Completed -= OnRewardCompleted; MatchRewards.EntryCompleted -= OnEntryCompleted; }
+    void Awake() { runner = GetComponent<NetworkRunner>(); createdAt = Time.realtimeSinceStartup; }
+    void OnEnable() { MatchRewards.Completed += OnRewardCompleted; MatchRewards.EntryCompleted += OnEntryCompleted; NetworkRunner.CloudConnectionLost += OnCloudConnectionLost; }
+    void OnDisable() { MatchRewards.Completed -= OnRewardCompleted; MatchRewards.EntryCompleted -= OnEntryCompleted; NetworkRunner.CloudConnectionLost -= OnCloudConnectionLost; }
+    void OnApplicationQuit() { expectedShutdown = true; SessionRecovery.ApplicationQuitting(); }
+
+    public void ExpectShutdown() { expectedShutdown = true; }
+    public void MarkConnected() { wasConnected = true; }
+
+    public void ConnectionFailed(NetConnectFailedReason reason) => Fail("Could not join match", NetworkFailureMessages.ForConnectFailure(reason));
+    public void Disconnected(NetDisconnectReason reason) => Fail(NetworkFailureMessages.LostTitle, NetworkFailureMessages.ForDisconnect(reason));
+    public void HostLeft() => Fail("Host left", NetworkFailureMessages.HostLeft);
+    public void StartFailed(ShutdownReason reason) => Fail("Could not join match", NetworkFailureMessages.ForShutdown(reason, false));
+    public void ConnectionError(string message) => Fail(NetworkFailureMessages.LostTitle, message);
+
+    void Fail(string title, string message, bool alreadyShutdown = false)
+    {
+        if (IsLeaving) return;
+        returning = true;
+        if (overlay != null) Destroy(overlay);
+        SessionRecovery.ReturnToLobby(runner, resultShown ? null : title, resultShown ? null : message, alreadyShutdown);
+    }
+
+    void OnCloudConnectionLost(NetworkRunner source, ShutdownReason reason, bool reconnecting)
+    {
+        if (source == runner) Fail(NetworkFailureMessages.LostTitle, NetworkFailureMessages.ForShutdown(reason, wasConnected));
+    }
 
     void Update()
     {
-        if (returning || !GameMaps.IsGameplayScene(SceneManager.GetActiveScene().path) || runner == null) return;
+        if (IsLeaving || runner == null) return;
+        if (runner.IsRunning) wasConnected = true;
+        if (wasConnected && !runner.IsRunning && !runner.IsStarting)
+        {
+            Fail(NetworkFailureMessages.LostTitle, NetworkFailureMessages.LostConnection);
+            return;
+        }
+        if (!wasConnected && Time.realtimeSinceStartup - createdAt > 45f)
+        {
+            Fail("Connection timed out", NetworkFailureMessages.ForShutdown(ShutdownReason.ConnectionTimeout, false));
+            return;
+        }
+        if (runner.IsSceneManagerBusy)
+        {
+            if (sceneLoadStartedAt <= 0f) sceneLoadStartedAt = Time.realtimeSinceStartup;
+            if (Time.realtimeSinceStartup - sceneLoadStartedAt > 90f)
+            {
+                Fail("Match loading failed", "The match took too long to load. Please try again.");
+                return;
+            }
+        }
+        else sceneLoadStartedAt = 0f;
+        if (!GameMaps.IsGameplayScene(SceneManager.GetActiveScene().path)) return;
         var round = RoundManager.Instance;
 
         if (round != null && round.Object != null && round.Object.IsValid &&
@@ -130,25 +178,18 @@ public class MatchReturnToMenu : MonoBehaviour
         }, error => { if (this != null) { rewardQuerying = false; rewardFinished = true; } });
     }
 
-    public void NetworkShutdown()
+    public void NetworkShutdown(ShutdownReason reason)
     {
-        if (returning || !GameMaps.IsGameplayScene(SceneManager.GetActiveScene().path)) return;
-        ReturnToMenu();
+        Fail(reason == ShutdownReason.HostMigration ? "Host left" : NetworkFailureMessages.LostTitle,
+            NetworkFailureMessages.ForShutdown(reason, wasConnected), true);
     }
 
-    async void ReturnToMenu()
+    void ReturnToMenu()
     {
-        if (returning) return;
+        if (IsLeaving) return;
         returning = true;
-        Lobby.PrepareMatchReturn();
-        TouchInput.Reset();
         if (overlay != null) Destroy(overlay);
-        var old = runner;
-        try { if (old != null && old.IsRunning) await old.Shutdown(); }
-        catch (Exception e) { Debug.LogWarning("Match shutdown: " + e.Message); }
-        if (old != null) Destroy(old.gameObject);
-        if (SceneManager.GetActiveScene().path != MenuScene)
-            SceneManager.LoadScene(MenuScene, LoadSceneMode.Single);
+        SessionRecovery.ReturnToLobby(runner);
     }
 
 #if UNITY_EDITOR

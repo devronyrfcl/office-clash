@@ -8,11 +8,17 @@ using UnityEngine.UI;
 public class Lobby : MonoBehaviour
 {
     static bool returningFromMatch;
+    static string returnTitle, returnMessage;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetMatchReturn() { returningFromMatch = false; }
+    static void ResetMatchReturn() { returningFromMatch = false; returnTitle = returnMessage = null; }
 
-    public static void PrepareMatchReturn() { returningFromMatch = true; }
+    public static void PrepareMatchReturn(string heading = null, string message = null)
+    {
+        returningFromMatch = true;
+        returnTitle = heading;
+        returnMessage = message;
+    }
 
     [Header("Screens")]
     [SerializeField] GameObject title;
@@ -101,6 +107,8 @@ public class Lobby : MonoBehaviour
         if (returningFromMatch)
         {
             returningFromMatch = false;
+            string heading = returnTitle, message = returnMessage;
+            returnTitle = returnMessage = null;
             titleImage.localScale = Vector3.one;
             pressToStart.gameObject.SetActive(false);
             if (PlayFabClientAPI.IsClientLoggedIn())
@@ -109,13 +117,14 @@ public class Lobby : MonoBehaviour
                 CharacterSelection.Refresh();
                 MatchRewards.RetryPending();
                 ShowLobby(false);
+                if (!string.IsNullOrEmpty(message)) Notify(string.IsNullOrEmpty(heading) ? "Connection lost" : heading, message);
             }
             else
             {
                 savedLoginState = SavedLoginState.Failed;
                 savedLoginError = "Your session ended. Please sign in again.";
                 loginPanel.SetActive(true);
-                Notify("Sign-in needed", savedLoginError);
+                Notify("Sign-in needed", string.IsNullOrEmpty(message) ? savedLoginError : message + "\n\n" + savedLoginError);
             }
             return;
         }

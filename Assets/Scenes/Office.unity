@@ -69399,7 +69399,7 @@ MonoBehaviour:
     type: 3}
   gameMode: 6
   sessionName: 
-  maxPlayers: 10
+  maxPlayers: 5
 --- !u!4 &1492600295
 Transform:
   m_ObjectHideFlags: 0

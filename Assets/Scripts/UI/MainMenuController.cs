@@ -29,7 +29,7 @@ public class MainMenuController : MonoBehaviour
         ? (runner.SessionInfo.Properties != null && runner.SessionInfo.Properties.TryGetValue("match_map", out var map) ? GameMaps.Validate((int)map) : 0)
         : selectedMap;
     public string RoomMapName => GameMaps.Names[RoomMapIndex];
-    [SerializeField] int maxPlayers = 10;
+    [SerializeField] int maxPlayers = MatchSettings.PlayerCapacity;
     [SerializeField] float matchmakingWaitSeconds = 20f;
     [Tooltip("Enable after configuring PlayFab custom authentication in Photon and the PlayFab Photon add-on.")]
     [SerializeField] bool usePlayFabPhotonAuthentication;
@@ -45,6 +45,7 @@ public class MainMenuController : MonoBehaviour
 
     void Awake()
     {
+        maxPlayers = Mathf.Clamp(maxPlayers, 1, MatchSettings.PlayerCapacity);
         selectedMap = GameMaps.Validate(PlayerPrefs.GetInt(MapPreference, 0));
         UpdateSelectedMap();
         if (mapSelectionButton != null) mapSelectionButton.onClick.AddListener(NextMap);
@@ -80,6 +81,8 @@ public class MainMenuController : MonoBehaviour
         PlayFabClientAPI.ExecuteCloudScript(new ExecuteCloudScriptRequest { FunctionName = "getProgression" },
             result => completion.TrySetResult(result),
             error => completion.TrySetResult(null));
+        if (await Task.WhenAny(completion.Task, Task.Delay(15000)) != completion.Task)
+            return "The server did not respond. Check your internet connection and try again.";
         var result = await completion.Task;
         if (result == null || result.Error != null) return "Could not check Energy. Please try again.";
         try
@@ -93,7 +96,7 @@ public class MainMenuController : MonoBehaviour
 
     public async void QuickMatch()
     {
-        if (connecting) return;
+        if (connecting || SessionRecovery.IsRecovering) return;
         if (!CharacterSelection.Ready) { CharacterSelection.Refresh(); ShowConnectionError("Loading your characters. Please try again in a moment."); return; }
         int sceneIndex = SceneUtility.GetBuildIndexByScenePath(officeScenePath);
         if (runnerPrefab == null || sceneIndex < 0 || waitingPopup == null || matchLoadingPopup == null)
@@ -128,31 +131,37 @@ public class MainMenuController : MonoBehaviour
             var result = await created.StartGame(new StartGameArgs
             {
                 GameMode = useDedicatedServer ? GameMode.Client : GameMode.AutoHostOrClient, Address = NetAddress.Any(), SessionName = null,
-                PlayerCount = maxPlayers, CustomLobbyName = "OfficeQuickMatchV3_Map" + selectedMap,
+                PlayerCount = maxPlayers, CustomLobbyName = "OfficeQuickMatchV4_5P_Map" + selectedMap,
                 SessionProperties = new Dictionary<string, SessionProperty> { { "match_map", selectedMap } },
                 SceneManager = sceneManager, AuthValues = auth, ConnectionToken = CharacterSelection.CreateToken(),
                 EnableClientSessionCreation = useDedicatedServer ? false : (bool?)null
             });
             if (this == null || thisAttempt != attempt) return;
             if (result.Ok) { joinedAt = Time.realtimeSinceStartup; joined = true; return; }
-            Debug.LogError($"Quick Match failed: {result.ShutdownReason} {result.ErrorMessage}");
+            connectionError = NetworkFailureMessages.ForShutdown(result.ShutdownReason, false);
+            Debug.LogWarning($"Quick Match failed: {result.ShutdownReason}");
         }
-        catch (Exception exception) { Debug.LogException(exception); }
+        catch (Exception exception) { Debug.LogWarning("Could not join match: " + exception.Message); }
         if (this == null || thisAttempt != attempt) return;
-        if (created != null) Destroy(created.gameObject);
+        if (created != null)
+        {
+            var flow = created.GetComponent<MatchReturnToMenu>();
+            if (flow != null) flow.ConnectionError(connectionError);
+            else SessionRecovery.ReturnToLobby(created, "Could not join match", connectionError);
+            return;
+        }
         runner = null; connecting = false; quickMatchButton.interactable = true; waitingPopup.SetActive(false);
         ShowConnectionError(connectionError);
     }
 
     void Update()
     {
+        if (SessionRecovery.IsRecovering) return;
         if (mapSelectionButton != null) mapSelectionButton.interactable = !connecting;
         if (!connecting || !joined || startingMatch) return;
         if (runner == null || !runner.IsRunning)
         {
-            runner = null; connecting = false; joined = false; quickMatchButton.interactable = true;
-            if (waitingPopup != null) waitingPopup.SetActive(false);
-            ShowConnectionError("Disconnected while finding a match. Please try again.");
+            SessionRecovery.ReturnToLobby(runner, NetworkFailureMessages.LostTitle, "Disconnected while finding a match. Please try again.");
             return;
         }
         if (customRoom) return;
@@ -167,7 +176,12 @@ public class MainMenuController : MonoBehaviour
             var spawner = runner.GetComponent<Spawner>();
             if (spawner != null) spawner.FillWithBotsOnMatchLoad(maxPlayers);
             runner.SessionInfo.IsOpen = false;
-            runner.LoadScene(SceneRef.FromIndex(SceneUtility.GetBuildIndexByScenePath(officeScenePath)), LoadSceneMode.Single);
+            try { runner.LoadScene(SceneRef.FromIndex(SceneUtility.GetBuildIndexByScenePath(officeScenePath)), LoadSceneMode.Single); }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("Could not load match: " + exception.Message);
+                SessionRecovery.ReturnToLobby(runner, "Match loading failed", "Could not load the selected map. Please try again.");
+            }
         }
     }
 
@@ -212,7 +226,7 @@ public class MainMenuController : MonoBehaviour
 
     async Task<string> ConnectCustomRoom(string room, string region, bool host, int minutes, bool bots)
     {
-        if (connecting) return "Leave your current match first.";
+        if (connecting || SessionRecovery.IsRecovering) return "Leave your current match first.";
         int sceneIndex = SceneUtility.GetBuildIndexByScenePath(officeScenePath);
         if (runnerPrefab == null || sceneIndex < 0 || matchLoadingPopup == null) return "Match setup is unavailable.";
         int thisAttempt = ++attempt;
@@ -228,10 +242,10 @@ public class MainMenuController : MonoBehaviour
             if (this == null || thisAttempt != attempt) return "Connection cancelled.";
             created = Instantiate(runnerPrefab); runner = created; created.name = "Custom Room Runner";
             DontDestroyOnLoad(created.gameObject); created.ProvideInput = true;
+            if (created.GetComponent<MatchReturnToMenu>() == null) created.gameObject.AddComponent<MatchReturnToMenu>();
             var stats = FindObjectOfType<LobbyPlayerStats>(); var picker = FindObjectOfType<ProfileAvatarPicker>();
             var roster = created.gameObject.AddComponent<CustomRoomRoster>();
             roster.Configure(stats != null ? stats.PlayerName : "Player", picker != null && picker.CurrentAvatar != null ? picker.CurrentAvatar.name : "");
-            if (created.GetComponent<MatchReturnToMenu>() == null) created.gameObject.AddComponent<MatchReturnToMenu>();
             var spawner = created.GetComponent<Spawner>();
             if (spawner == null) throw new InvalidOperationException("Missing match spawner.");
             spawner.WaitForMatchScene();
@@ -241,15 +255,17 @@ public class MainMenuController : MonoBehaviour
             if (!string.IsNullOrWhiteSpace(region)) appSettings.FixedRegion = region;
             var result = await created.StartGame(new StartGameArgs {
                 GameMode = host ? GameMode.Host : GameMode.Client, SessionName = room, Address = NetAddress.Any(),
-                PlayerCount = maxPlayers, CustomLobbyName = "OfficeCustomRooms", IsVisible = false, IsOpen = host ? false : (bool?)null,
+                PlayerCount = maxPlayers, CustomLobbyName = "OfficeCustomRoomsV2_5P", IsVisible = false, IsOpen = host ? false : (bool?)null,
                 EnableClientSessionCreation = false, AuthValues = auth, SceneManager = sceneManager, CustomPhotonAppSettings = appSettings, ConnectionToken = roster.ConnectionToken(),
                 SessionProperties = host ? new Dictionary<string, SessionProperty> { { "match_minutes", minutes }, { "match_bots", bots }, { "match_map", selectedMap } } : null
             });
             if (this == null || thisAttempt != attempt) return "Connection cancelled.";
             if (result.Ok) { joined = true; joinedAt = Time.realtimeSinceStartup; return null; }
+            created.GetComponent<MatchReturnToMenu>()?.StartFailed(result.ShutdownReason);
         }
         catch (Exception ex) { Debug.LogWarning("Custom room connection failed: " + ex.Message); }
-        if (created != null) Destroy(created.gameObject);
+        if (created != null && !SessionRecovery.IsRecovering)
+            SessionRecovery.ReturnToLobby(created, "Could not join room", "Could not connect to the room. It may be closed, full, or unavailable in that region.");
         if (thisAttempt == attempt) { runner = null; connecting = joined = customRoom = false; if (quickMatchButton != null) quickMatchButton.interactable = true; }
         return "Could not connect to the room. It may be closed, full, or unavailable in that region.";
     }
@@ -263,8 +279,17 @@ public class MainMenuController : MonoBehaviour
         startingMatch = true;
         if (bots) runner.GetComponent<Spawner>().FillWithBotsOnMatchLoad(maxPlayers);
         runner.SessionInfo.IsOpen = false;
-        runner.LoadScene(SceneRef.FromIndex(GameMaps.BuildIndex(RoomMapIndex)), LoadSceneMode.Single);
-        return true;
+        try
+        {
+            runner.LoadScene(SceneRef.FromIndex(GameMaps.BuildIndex(RoomMapIndex)), LoadSceneMode.Single);
+            return true;
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning("Could not load custom match: " + exception.Message);
+            SessionRecovery.ReturnToLobby(runner, "Match loading failed", "Could not load the selected map. Please try again.");
+            return false;
+        }
     }
 
     public async Task LeaveCustomRoom()
@@ -272,7 +297,7 @@ public class MainMenuController : MonoBehaviour
         ++attempt; customRoom = connecting = joined = startingMatch = false;
         if (quickMatchButton != null) quickMatchButton.interactable = true;
         var old = runner; runner = null;
-        if (old != null) { try { if (old.IsRunning) await old.Shutdown(); } catch (Exception e) { Debug.LogWarning(e.Message); } if (old != null) Destroy(old.gameObject); }
+        if (old != null) { old.GetComponent<MatchReturnToMenu>()?.ExpectShutdown(); try { if (!old.IsShutdown) await old.Shutdown(); } catch (Exception e) { Debug.LogWarning(e.Message); } if (old != null) Destroy(old.gameObject); }
     }
 
     public async void CancelMatchmaking()
@@ -282,7 +307,17 @@ public class MainMenuController : MonoBehaviour
         quickMatchButton.interactable = true; statusText.text = "BATTLE";
         if (waitingPopup != null) waitingPopup.SetActive(false);
         var old = runner; runner = null;
-        if (old != null) { try { await old.Shutdown(); } catch (Exception e) { Debug.LogException(e); } if (old != null) Destroy(old.gameObject); }
+        if (old != null) { old.GetComponent<MatchReturnToMenu>()?.ExpectShutdown(); try { await old.Shutdown(); } catch (Exception e) { Debug.LogWarning(e.Message); } if (old != null) Destroy(old.gameObject); }
+    }
+
+    public void PrepareForNetworkReturn()
+    {
+        ++attempt;
+        connecting = joined = startingMatch = customRoom = false;
+        runner = null;
+        if (quickMatchButton != null) quickMatchButton.interactable = false;
+        if (waitingPopup != null) waitingPopup.SetActive(false);
+        if (statusText != null) statusText.text = "BATTLE";
     }
     void ShowConnectionError(string message)
     {

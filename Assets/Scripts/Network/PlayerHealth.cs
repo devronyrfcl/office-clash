@@ -28,6 +28,7 @@ public class PlayerHealth : NetworkBehaviour
     [Networked] Vector3 HitPosition { get; set; }
     [Networked] Vector3 HitNormal { get; set; }
     [Networked] NetworkBool HeavyHit { get; set; }
+    [Networked] int HitDamage { get; set; }
 
     [Networked] TickTimer invulnerableTimer { get; set; }
     [Networked] TickTimer despawnTimer { get; set; }
@@ -72,7 +73,8 @@ public class PlayerHealth : NetworkBehaviour
         if (HitSequence != previousRenderedHitSequence)
         {
             HitEffects.Play(HitPosition, HitNormal, HeavyHit);
-            hitFeedback.Play(HeavyHit, Object.HasInputAuthority && (networkPlayer == null || !networkPlayer.IsBot));
+            hitFeedback.Play(HeavyHit, Object.HasInputAuthority && (networkPlayer == null || !networkPlayer.IsBot),
+                HitDamage / (float)Mathf.Max(1, maxHealth));
         }
         previousRenderedHitSequence = HitSequence;
     }
@@ -108,6 +110,7 @@ public class PlayerHealth : NetworkBehaviour
             HitPosition = hitPosition ?? transform.position + Vector3.up * .9f;
             HitNormal = hitNormal ?? Vector3.up;
             HeavyHit = previousHealth - Health >= heavyHitSoundDamage;
+            HitDamage = previousHealth - Health;
             HitSequence++;
             byte soundIndex = (byte)(damage >= heavyHitSoundDamage ? Random.Range(12, 22) : Random.Range(0, 12));
             RPC_PlayHitFeedback(soundIndex, hitPosition ?? transform.position + Vector3.up * .9f, hitNormal ?? Vector3.up);

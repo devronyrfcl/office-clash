@@ -55,7 +55,7 @@ public class CustomMatchPanel : MonoBehaviour
             if (timerText != null) timerText.text = "WAITING: " + Mathf.FloorToInt(Time.realtimeSinceStartup - openedAt) + "s";
             if (startButton != null) startButton.interactable = menu.IsCustomHost;
             if (inviteButton != null) inviteButton.interactable = menu.IsCustomHost;
-            string[] names = new string[10]; Sprite[] avatars = new Sprite[10]; int i = 0;
+            string[] names = new string[MatchSettings.PlayerCapacity]; Sprite[] avatars = new Sprite[MatchSettings.PlayerCapacity]; int i = 0;
             var roster = runner.GetComponent<CustomRoomRoster>();
             var picker = FindObjectOfType<ProfileAvatarPicker>();
             if (roster != null) foreach (var player in roster.Players)

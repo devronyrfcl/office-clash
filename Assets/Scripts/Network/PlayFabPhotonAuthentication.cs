@@ -8,7 +8,7 @@ using PlayFab.ClientModels;
 // Request a fresh token per connection; never persist the token on the device.
 public static class PlayFabPhotonAuthentication
 {
-    public static Task<AuthenticationValues> RequestAsync()
+    public static async Task<AuthenticationValues> RequestAsync()
     {
         var completion = new TaskCompletionSource<AuthenticationValues>();
         string playerId = PlayFabSettings.staticPlayer.PlayFabId;
@@ -16,7 +16,7 @@ public static class PlayFabPhotonAuthentication
         if (!PlayFabClientAPI.IsClientLoggedIn() || string.IsNullOrEmpty(playerId) || string.IsNullOrEmpty(applicationId))
         {
             completion.SetException(new InvalidOperationException("Sign in and configure the Photon application before connecting."));
-            return completion.Task;
+            return await completion.Task;
         }
 
         PlayFabClientAPI.GetPhotonAuthenticationToken(new GetPhotonAuthenticationTokenRequest { PhotonApplicationId = applicationId }, result =>
@@ -31,6 +31,12 @@ public static class PlayFabPhotonAuthentication
             auth.AddAuthParameter("token", result.PhotonCustomAuthenticationToken);
             completion.TrySetResult(auth);
         }, error => completion.TrySetException(new InvalidOperationException("Could not authenticate with the match service (" + error.Error + ").")));
-        return completion.Task;
+        if (await Task.WhenAny(completion.Task, Task.Delay(15000)) != completion.Task)
+        {
+            // Complete the abandoned task so late callbacks cannot leave an unobserved fault.
+            completion.TrySetResult(null);
+            throw new TimeoutException("Multiplayer sign-in timed out. Check your internet connection and try again.");
+        }
+        return await completion.Task;
     }
 }

@@ -48,7 +48,7 @@ public class CustomRoomRoster : MonoBehaviour
         try
         {
             var list = JsonUtility.FromJson<ListData>(Encoding.UTF8.GetString(data.ToArray()));
-            if (list?.players != null && list.players.Length <= 10) Players = list.players;
+            if (list?.players != null && list.players.Length <= MatchSettings.PlayerCapacity) Players = list.players;
         }
         catch (Exception) { }
     }

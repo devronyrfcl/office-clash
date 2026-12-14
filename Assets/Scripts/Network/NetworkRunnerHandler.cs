@@ -17,17 +17,19 @@ public class NetworkRunnerHandler : MonoBehaviour
     //Leave empty to join any open match (quick match), or set a name to join a specific room
     [SerializeField] private string sessionName = "";
 
-    [SerializeField] private int maxPlayers = 10;
+    [SerializeField] private int maxPlayers = MatchSettings.PlayerCapacity;
 
 
     void Awake()
     {
+        maxPlayers = Mathf.Clamp(maxPlayers, 1, MatchSettings.PlayerCapacity);
         networkRunner = FindObjectOfType<NetworkRunner>();
     }
 
 
     void Start()
     {
+        if (SessionRecovery.IsRecovering) return;
 #if UNITY_SERVER
         if (Environment.GetEnvironmentVariable("OFFICE_CLASH_DEDICATED_SERVER") == "1")
         {
@@ -62,12 +64,19 @@ public class NetworkRunnerHandler : MonoBehaviour
 
         Utils.DebugLog($"Starting {gameMode} in session {session ?? "(quick match)"}");
 
-        StartGameResult result = await InitializeNetworkRunner(networkRunner, gameMode, session, NetAddress.Any(), SceneRef.FromIndex(SceneManager.GetActiveScene().buildIndex), null);
-
-        if(result.Ok)
-            Utils.DebugLog($"Joined session {networkRunner.SessionInfo.Name} as {networkRunner.GameMode}");
-        else
-            Utils.DebugLogError($"Failed to start session: {result.ShutdownReason} {result.ErrorMessage}");
+        var created = networkRunner;
+        try
+        {
+            StartGameResult result = await InitializeNetworkRunner(created, gameMode, session, NetAddress.Any(), SceneRef.FromIndex(SceneManager.GetActiveScene().buildIndex), null);
+            if (this == null || SessionRecovery.IsRecovering || created == null) return;
+            if (result.Ok) Utils.DebugLog($"Joined session {created.SessionInfo.Name} as {created.GameMode}");
+            else created.GetComponent<MatchReturnToMenu>()?.StartFailed(result.ShutdownReason);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning("Could not start match: " + exception.Message);
+            if (created != null) created.GetComponent<MatchReturnToMenu>()?.ConnectionError("Could not start the match. Please try again.");
+        }
     }
 
     INetworkSceneManager GetSceneManager(NetworkRunner runner)

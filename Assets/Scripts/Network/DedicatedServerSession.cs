@@ -25,7 +25,7 @@ public class DedicatedServerSession : MonoBehaviour
         Enabled = true;
         ReadyToStart = false;
         runner = networkRunner;
-        capacity = Mathf.Clamp(maxPlayers, 2, 10);
+        capacity = Mathf.Clamp(maxPlayers, 2, MatchSettings.PlayerCapacity);
         spawner = runner.GetComponent<Spawner>();
         string account = Environment.GetEnvironmentVariable("OFFICE_CLASH_SERVER_CUSTOM_ID");
         if (spawner == null || string.IsNullOrWhiteSpace(account))

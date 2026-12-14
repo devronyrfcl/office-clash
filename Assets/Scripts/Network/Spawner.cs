@@ -17,15 +17,17 @@ public class Spawner : SimulationBehaviour, INetworkRunnerCallbacks
     readonly Dictionary<PlayerRef, int> playerSpawnSlots = new Dictionary<PlayerRef, int>();
     readonly HashSet<int> botSpawnSlots = new HashSet<int>();
     int botFillTarget;
-    public void FillWithBotsOnMatchLoad(int playerCapacity) { botFillTarget = Mathf.Max(0, playerCapacity); }
+    public void FillWithBotsOnMatchLoad(int playerCapacity) { botFillTarget = Mathf.Clamp(playerCapacity, 0, MatchSettings.PlayerCapacity); }
     public void WaitForMatchScene() { waitForOffice = true; }
     
     public void OnConnectedToServer(NetworkRunner runner)
     {
+        GetComponent<MatchReturnToMenu>()?.MarkConnected();
     }
 
     public void OnConnectFailed(NetworkRunner runner, NetAddress remoteAddress, NetConnectFailedReason reason)
     {
+        GetComponent<MatchReturnToMenu>()?.ConnectionFailed(reason);
     }
 
     public void OnConnectRequest(NetworkRunner runner, NetworkRunnerCallbackArgs.ConnectRequest request, byte[] token)
@@ -38,10 +40,12 @@ public class Spawner : SimulationBehaviour, INetworkRunnerCallbacks
 
     public void OnDisconnectedFromServer(NetworkRunner runner, NetDisconnectReason reason)
     {
+        GetComponent<MatchReturnToMenu>()?.Disconnected(reason);
     }
 
     public void OnHostMigration(NetworkRunner runner, HostMigrationToken hostMigrationToken)
     {
+        GetComponent<MatchReturnToMenu>()?.HostLeft();
     }
 
     public void OnInput(NetworkRunner runner, NetworkInput input)
@@ -172,7 +176,7 @@ public class Spawner : SimulationBehaviour, INetworkRunnerCallbacks
     public void OnShutdown(NetworkRunner runner, ShutdownReason shutdownReason)
     {
         var flow = GetComponent<MatchReturnToMenu>();
-        if (flow != null) flow.NetworkShutdown();
+        if (flow != null) flow.NetworkShutdown(shutdownReason);
     }
 
     public void OnUserSimulationMessage(NetworkRunner runner, SimulationMessagePtr message)
